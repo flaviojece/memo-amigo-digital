@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.81.1';
 import { isAuthorizedCron, signMedicationAction } from '../_shared/auth.ts';
 
 const corsHeaders = {
@@ -164,7 +164,7 @@ Deno.serve(async (req) => {
   } catch (error) {
     console.error('❌ Error processing notifications:', error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: error instanceof Error ? error.message : 'Erro inesperado' }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
     );
   }

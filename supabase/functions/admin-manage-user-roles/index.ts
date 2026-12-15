@@ -49,7 +49,11 @@ serve(async (req) => {
       throw new Error('Acesso negado: apenas administradores podem gerenciar roles');
     }
 
-    const { userId, rolesToAdd = [], rolesToRemove = [] } = await req.json();
+    const { userId, rolesToAdd = [], rolesToRemove = [] }: {
+      userId?: string;
+      rolesToAdd?: string[];
+      rolesToRemove?: string[];
+    } = await req.json();
 
     if (!userId) {
       throw new Error('userId é obrigatório');
@@ -110,7 +114,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('Erro na edge function admin-manage-user-roles:', error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: error instanceof Error ? error.message : 'Erro inesperado' }),
       { 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 400 

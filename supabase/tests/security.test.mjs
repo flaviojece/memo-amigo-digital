@@ -271,17 +271,31 @@ test('Migração não escreve em storage.buckets (a ferramenta do Lovable recusa
   assert.doesNotMatch(code, /storage\.buckets/i);
 });
 
-test('Segredos internos são gerados no Vault pela própria migração', async () => {
+test('Chaves internas são geradas pela própria migração', async () => {
   const { rows } = await db.query(
-    `select name, length(decrypted_secret) as n from vault.decrypted_secrets
-     where name in ('cron_secret', 'action_token_secret') order by name`,
+    `select nome as name, length(valor) as n from private.chaves_internas
+     where nome in ('cron_secret', 'action_token_secret') order by nome`,
   );
   assert.deepEqual(rows.map((r) => r.name), ['action_token_secret', 'cron_secret']);
   for (const row of rows) assert.ok(row.n >= 64, `segredo ${row.name} curto demais`);
 });
 
+test('Migração não usa o Vault (o agente do Lovable não pode acessá-lo)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../migrations/20261215120000_fase0_seguranca.sql', import.meta.url), 'utf8');
+  const code = sql.split('\n').filter((l) => !l.trim().startsWith('--')).join('\n');
+  assert.doesNotMatch(code, /vault\./i);
+});
+
+test('Usuários da API não leem a tabela de chaves internas', async () => {
+  for (const user of [null, attacker, admin]) {
+    const error = await errorOf(() => asUser(db, user, (tx) => tx.query('select * from private.chaves_internas')));
+    assert.ok(error, 'usuário da API leu as chaves internas');
+  }
+});
+
 test('verify_cron_secret confere o segredo e só a service role pode chamar', async () => {
-  const { rows: [secret] } = await db.query(`select decrypted_secret as v from vault.decrypted_secrets where name = 'cron_secret'`);
+  const { rows: [secret] } = await db.query(`select valor as v from private.chaves_internas where nome = 'cron_secret'`);
   const ok = await asService(db, (tx) => tx.query('select public.verify_cron_secret($1) as ok', [secret.v]));
   assert.equal(ok.rows[0].ok, true);
   const wrong = await asService(db, (tx) => tx.query(`select public.verify_cron_secret('errado') as ok`));
@@ -311,9 +325,9 @@ test('Cron envia o segredo x-cron-secret e não há job duplicado de notificaç�
 test('Migração pode ser aplicada de novo sem erro (aplicação manual + Lovable)', async () => {
   const { readFileSync } = await import('node:fs');
   const sql = readFileSync(new URL('../migrations/20261215120000_fase0_seguranca.sql', import.meta.url), 'utf8');
-  const before = (await db.query(`select name, decrypted_secret as v from vault.decrypted_secrets order by name`)).rows;
+  const before = (await db.query(`select nome, valor from private.chaves_internas order by nome`)).rows;
   await db.exec(sql);
-  const after = (await db.query(`select name, decrypted_secret as v from vault.decrypted_secrets order by name`)).rows;
+  const after = (await db.query(`select nome, valor from private.chaves_internas order by nome`)).rows;
   assert.deepEqual(after, before, 'segredos mudaram ao reaplicar a migração');
 });
 

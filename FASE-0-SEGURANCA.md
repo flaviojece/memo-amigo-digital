@@ -1,6 +1,6 @@
 # Fase 0: correções de segurança
 
-`npm run test:db` 26/26 · `npm test` 33/33 · `npm run typecheck` limpo · `npm run build` OK
+`npm run test:db` 29/29 · `deno check` das 13 funções sem erros · `npm test` 33/33 · `npm run typecheck` limpo · `npm run build` OK
 
 ## O que foi corrigido
 
@@ -32,9 +32,9 @@ O teste sobe um Postgres embutido (PGlite) com todas as migrações aplicadas. N
 
 ## Para publicar (sua parte)
 
-**Não há segredo para criar nem copiar.** A migração gera sozinha, dentro do banco, os dois segredos internos (`cron_secret` e `action_token_secret`) e os guarda no Vault. As funções leem esses valores direto do banco, e ninguém vê os valores.
+**Não há segredo para criar nem copiar.** A migração gera sozinha, dentro do banco, as duas chaves internas (`cron_secret` e `action_token_secret`) e as guarda na tabela `private.chaves_internas`. A API não enxerga essa tabela e os usuários não têm acesso a ela. As funções leem essas chaves pelo banco, e ninguém precisa ver os valores. O Vault não foi usado porque o agente do Lovable não tem acesso a ele.
 
-1. **Aplique a migração** `20261215120000_fase0_seguranca.sql`, pelo Lovable ou com `supabase db push`.
+1. **Aplique a migração** `20261215120000_fase0_seguranca.sql` pelo Lovable. Ela não usa mais o Vault nem `storage.buckets`, e pode ser reaplicada sem erro.
 2. **Publique as funções alteradas:** `mark-medication-taken`, `process-notifications`, `check-missed-doses`, `send-invitation-email`, `send-emergency-alert`, `extract-prescription`, `create-first-admin`, `accept-invitation`, `notify-guardians` e `notify-patient-suggestion`. As duas últimas usam o `_shared`, que foi alterado.
 3. **Publique o app**, para o service worker novo entrar no ar.
 4. **Confira se o bucket `medication-photos` está privado** (`public = false`). A migração não mexe em `storage.buckets`, porque a ferramenta do Lovable recusa. Se o bucket estiver público, desligue a opção "Public" nas configurações de Storage.
@@ -42,7 +42,7 @@ O teste sobe um Postgres embutido (PGlite) com todas as migrações aplicadas. N
 
 **Ordem segura:** antes da migração, as funções novas aceitam o cron com um aviso no log, então os lembretes não param. Depois da migração, o cron passa a exigir o segredo, e ele já está no lugar.
 
-**Não crie** `CRON_SECRET` nem `ACTION_TOKEN_SECRET` nas Edge Functions. Se existirem, elas têm prioridade sobre o Vault, e um `CRON_SECRET` diferente do Vault faria o cron ser recusado.
+**Não crie** `CRON_SECRET` nem `ACTION_TOKEN_SECRET` nas Edge Functions. Se existirem, elas têm prioridade sobre as chaves internas, e um `CRON_SECRET` diferente da chave interna faria o cron ser recusado.
 
 ## Continua sendo sua parte
 
@@ -53,7 +53,15 @@ O teste sobe um Postgres embutido (PGlite) com todas as migrações aplicadas. N
 
 ## Ficou para a Fase 1
 
-- Dois erros de tipo antigos nas funções: `PushSubscription` em `_shared/notifyGuardians.ts` e `error` como `unknown` em `process-notifications`. Eles já existiam antes e não impedem o deploy.
 - O botão "Adiar 10 min" da notificação ainda não reagenda nada.
 - A trava do cron só deixa passar se a função `verify_cron_secret` ainda não existir (migração pendente). Depois da implantação, vale remover essa tolerância.
 - Funções criadas no futuro pelo Lovable recebem permissão padrão de execução para anônimos. Toda função nova `security definer` precisa de `revoke ... from public, anon`.
+
+## Build das funções
+
+- Os imports `jsr:@supabase/supabase-js@2` viraram `https://esm.sh/@supabase/supabase-js@2.81.1`. Com isso o verificador do Lovable volta a achar os pacotes.
+- Também foram corrigidos os erros de tipo antigos:
+  - `admin-manage-user-roles` (`role` e `error`);
+  - `process-notifications` (`error`);
+  - `PushSubscription` e `tag` em `_shared`.
+- O comportamento das funções não mudou.

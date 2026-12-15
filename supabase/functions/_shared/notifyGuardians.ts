@@ -1,5 +1,5 @@
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
-import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.81.1";
 import { sendWebPush } from "./webPush.ts";
 import { escapeHtml } from "./auth.ts";
 
@@ -137,7 +137,7 @@ export async function notificarAnjos(
   const idsAnjos = anjos.map((a: { guardian_id: string }) => a.guardian_id);
   const { data: inscricoes } = await supabase
     .from("push_subscriptions")
-    .select("user_id, endpoint, p256dh, auth")
+    .select("id, user_id, endpoint, p256dh, auth")
     .in("user_id", idsAnjos);
 
   for (const inscricao of inscricoes ?? []) {

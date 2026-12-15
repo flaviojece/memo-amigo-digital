@@ -7,9 +7,9 @@
 -- A4  admin podia se tornar anjo de qualquer paciente e apagar a auditoria
 -- A5  admin_live_locations gravava numa coluna inexistente e sempre falhava
 -- +   histórico de localização visível com compartilhamento desligado
--- +   segredos internos (cron e botão "Tomei") gerados no Vault pelo próprio
---     banco: ninguém precisa ver, digitar nem copiar os valores
--- +   cron passa a enviar x-cron-secret (lido do Vault)
+-- +   chaves internas (cron e botão "Tomei") geradas pelo próprio banco
+--     numa tabela privada: ninguém precisa ver, digitar nem copiar valores
+-- +   cron passa a enviar x-cron-secret
 --
 -- O bucket medication-photos NÃO é alterado aqui (a ferramenta de migração
 -- do Lovable recusa escrita em storage.buckets): conferir no painel que ele
@@ -333,27 +333,26 @@ create policy "Guardians can view patient location history"
   );
 
 -- ---------------------------------------------------------------------
--- Segredos internos: gerados aqui, dentro do banco, e guardados no Vault.
+-- Chaves internas: geradas aqui, dentro do banco, numa tabela do schema
+-- privado (a API não enxerga; anon/authenticated sem acesso). Ninguém
+-- precisa ver nem digitar os valores. Não usa o Vault porque o agente do
+-- Lovable não tem acesso a ele.
 -- As edge functions conferem/leem pelas funções abaixo (só service role).
 -- ---------------------------------------------------------------------
-do $$
-begin
-  if not exists (select 1 from vault.decrypted_secrets where name = 'cron_secret') then
-    perform vault.create_secret(
-      replace(gen_random_uuid()::text || gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
-      'cron_secret',
-      'Header x-cron-secret enviado pelo pg_cron às edge functions'
-    );
-  end if;
-  if not exists (select 1 from vault.decrypted_secrets where name = 'action_token_secret') then
-    perform vault.create_secret(
-      replace(gen_random_uuid()::text || gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
-      'action_token_secret',
-      'Chave HMAC do botão "Tomei" das notificações'
-    );
-  end if;
-end;
-$$;
+create table if not exists private.chaves_internas (
+  nome text primary key,
+  valor text not null,
+  criado_em timestamptz not null default now()
+);
+revoke all on table private.chaves_internas from public, anon, authenticated;
+
+insert into private.chaves_internas (nome, valor)
+values
+  ('cron_secret',
+   replace(gen_random_uuid()::text || gen_random_uuid()::text || gen_random_uuid()::text, '-', '')),
+  ('action_token_secret',
+   replace(gen_random_uuid()::text || gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
+on conflict (nome) do nothing;
 
 create or replace function public.verify_cron_secret(_secret text)
 returns boolean
@@ -364,8 +363,8 @@ set search_path = public
 as $$
   select coalesce(_secret, '') <> ''
      and exists (
-       select 1 from vault.decrypted_secrets
-       where name = 'cron_secret' and decrypted_secret = _secret
+       select 1 from private.chaves_internas
+       where nome = 'cron_secret' and valor = _secret
      )
 $$;
 
@@ -376,7 +375,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select decrypted_secret from vault.decrypted_secrets where name = 'action_token_secret'
+  select valor from private.chaves_internas where nome = 'action_token_secret'
 $$;
 
 revoke all on function public.verify_cron_secret(text) from public, anon, authenticated;
@@ -386,7 +385,7 @@ grant execute on function public.get_action_token_secret() to service_role;
 
 -- ---------------------------------------------------------------------
 -- Cron: as edge functions chamadas pelo agendador exigem x-cron-secret,
--- lido do Vault (gerado acima). O job duplicado de 5 em 5 minutos sai.
+-- lido da tabela de chaves internas (gerada acima). O job duplicado de 5 em 5 minutos sai.
 -- ---------------------------------------------------------------------
 do $$
 begin
@@ -407,7 +406,7 @@ select cron.schedule(
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF4dWl5bW16anB0cGN6b2Ridm1tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMzODk2MzMsImV4cCI6MjA3ODk2NTYzM30.a0AG6fxvpbtL4y-nV0Ie6hyULD7BFJdJ6-aGDwddkNk',
-      'x-cron-secret', coalesce((select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret'), '')
+      'x-cron-secret', coalesce((select valor from private.chaves_internas where nome = 'cron_secret'), '')
     ),
     body := '{}'::jsonb
   ) as request_id;
@@ -423,7 +422,7 @@ select cron.schedule(
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF4dWl5bW16anB0cGN6b2Ridm1tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMzODk2MzMsImV4cCI6MjA3ODk2NTYzM30.a0AG6fxvpbtL4y-nV0Ie6hyULD7BFJdJ6-aGDwddkNk',
-      'x-cron-secret', coalesce((select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret'), '')
+      'x-cron-secret', coalesce((select valor from private.chaves_internas where nome = 'cron_secret'), '')
     ),
     body := '{}'::jsonb
   ) as request_id;

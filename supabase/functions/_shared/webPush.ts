@@ -1,4 +1,4 @@
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.81.1';
 import webpush from 'npm:web-push@3.6.7';
 
 interface PushSubscription {
@@ -14,6 +14,7 @@ interface PushPayload {
   body: string;
   icon?: string;
   badge?: string;
+  tag?: string;
   data?: Record<string, any>;
   actions?: Array<{ action: string; title: string }>;
   vibrate?: number[];

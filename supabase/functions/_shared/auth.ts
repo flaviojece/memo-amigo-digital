@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient, type User } from 'jsr:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient, type User } from 'https://esm.sh/@supabase/supabase-js@2.81.1';
 
 export const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -53,7 +53,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 /**
  * Funções chamadas pelo cron exigem o header `x-cron-secret`.
  *
- * O segredo é gerado pela migração da Fase 0 dentro do Vault e conferido no
+ * O segredo é gerado pela migração da Fase 0 (tabela private.chaves_internas) e conferido no
  * banco (`verify_cron_secret`, só service role) — ninguém precisa copiá-lo.
  * Se a migração ainda não foi aplicada (função inexistente), a chamada passa
  * com aviso no log, para não derrubar os lembretes durante a implantação.
@@ -79,7 +79,7 @@ export async function isAuthorizedCron(req: Request, admin: SupabaseClient): Pro
 const ACTION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 let cachedActionSecret: string | null = null;
 
-/** Chave HMAC: do ambiente, se existir; senão do Vault (gerada pela migração). */
+/** Chave HMAC: do ambiente, se existir; senão da tabela de chaves internas (gerada pela migração). */
 async function actionSecret(admin: SupabaseClient): Promise<string | null> {
   const fromEnv = Deno.env.get('ACTION_TOKEN_SECRET');
   if (fromEnv) return fromEnv;
