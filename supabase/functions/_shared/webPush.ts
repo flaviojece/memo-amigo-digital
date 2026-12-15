@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.81.1';
-import webpush from 'npm:web-push@3.6.7';
+import * as webpush from 'https://esm.sh/web-push@3.6.7?target=denonext';
 
 interface PushSubscription {
   id: string;
