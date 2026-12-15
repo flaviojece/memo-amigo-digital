@@ -1,38 +1,31 @@
-# Implantação da Fase 0 de segurança (commit e4d6061)
+# Implantação da Fase 0 de segurança (commit 164b138)
 
-Somente implantação do que já está no repositório. Nenhum arquivo do commit será alterado, reescrito ou "melhorado". Se qualquer etapa falhar, paro e mostro o erro completo, sem contornar.
+Somente implantação do que já está no repositório. Nenhum arquivo será alterado, reescrito ou "melhorado". Nenhum segredo será criado por mim: a migração gera `cron_secret` e `action_token_secret` no Vault. Se qualquer etapa falhar, paro e mostro o erro completo.
 
 ## Situação conferida agora
 
-- Commit e4d6061 presente; o commit automático seguinte tocou só `package.json` e o lockfile.
-- Segredos das Edge Functions: existem APP_PUBLIC_URL, HOSTINGER_EMAIL_PASSWORD, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY e LOVABLE_API_KEY. Faltam CRON_SECRET e ACTION_TOKEN_SECRET.
-- Vault: o segredo `cron_secret` não existe.
-
-## Dois pontos de atenção antes de aprovar
-
-1. A migração contém `insert into storage.buckets ... on conflict do update` para o bucket `medication-photos`. A ferramenta de migração deste projeto recusa a migração inteira quando ela escreve em `storage.buckets`. Vou aplicar o arquivo exatamente como está; se for recusada, paro e mostro a mensagem, como você pediu. Vale saber também que esse trecho baixaria o limite por foto de 10 MB (atual) para 5 MB.
-2. O documento `FASE-0-SEGURANCA.md` manda criar o `cron_secret` no "SQL Editor do Supabase". Não consigo confirmar daqui que você tem um lugar para rodar esse comando neste projeto. Se não tiver, me avise antes de aprovar e ajustamos esta etapa.
+- O commit 164b138 ainda não está no projeto. O arquivo `supabase/migrations/20261215120000_fase0_seguranca.sql` presente aqui é o da versão anterior: ainda escreve em `storage.buckets` e não cria segredos no Vault.
+- A implantação só começa depois que o commit 164b138 aparecer no projeto.
 
 ## Etapas, nesta ordem
 
-1. Você cria o `cron_secret` no Vault (valor 1) e me avisa. Eu confirmo só a existência pelo nome, nunca o valor.
-2. Abro o formulário seguro para você digitar CRON_SECRET (o mesmo valor 1) e ACTION_TOKEN_SECRET (valor 2). Não gero nem vejo os valores. Confiro depois que os sete segredos existem.
-3. Aplico `supabase/migrations/20261215120000_fase0_seguranca.sql` byte a byte, a partir do próprio arquivo.
-4. Deploy das edge functions: mark-medication-taken, process-notifications, check-missed-doses, send-invitation-email, send-emergency-alert, extract-prescription, create-first-admin, accept-invitation, notify-guardians, notify-patient-suggestion.
-5. Publico o app (por causa de `src/sw.ts`), após conferir o resultado da verificação de segurança exigida antes de publicar.
-6. Rodo o linter de segurança do banco e mostro o resultado completo.
-7. Conferências finais, só leitura:
-   - `cron.job` contém apenas `process-notifications-every-minute`, `check-missed-doses` e `limpar-historico-localizacao`, sem `process-pending-notifications`;
-   - bucket `medication-photos` com `public = false`;
-   - logs de `process-notifications` sem o aviso "CRON_SECRET não configurado".
+0. Confirmar que 164b138 está no projeto e que a migração não escreve mais em `storage.buckets`. Se não estiver, parar e avisar.
+1. Aplicar `supabase/migrations/20261215120000_fase0_seguranca.sql` byte a byte, a partir do próprio arquivo.
+2. Deploy das edge functions: mark-medication-taken, process-notifications, check-missed-doses, send-invitation-email, send-emergency-alert, extract-prescription, create-first-admin, accept-invitation, notify-guardians, notify-patient-suggestion.
+3. Publicar o app (por causa de `src/sw.ts`), após conferir o resultado da verificação de segurança exigida antes de publicar.
+4. Rodar o linter de segurança do banco e mostrar o resultado completo, sem corrigir nada.
+5. Conferências, só leitura:
+   - Vault com os nomes `cron_secret` e `action_token_secret` (só nomes, nunca valores);
+   - `cron.job` apenas com `process-notifications-every-minute`, `check-missed-doses` e `limpar-historico-localizacao`;
+   - bucket `medication-photos` com `public = false` (se estiver `true`, apenas avisar);
+   - alguns minutos depois, logs de `process-notifications` e `check-missed-doses` sem "verify_cron_secret indisponível" e sem respostas 401.
 
 ## Fora do escopo
 
-- Nenhuma mudança em políticas de RLS, funções do banco ou permissões além do que está na migração.
-- Nenhuma correção dos achados do linter; apenas o relatório.
+- Nenhuma mudança em RLS, funções do banco ou permissões além do que está na migração.
+- Nenhuma correção dos achados do linter.
 
 ## Detalhes técnicos
 
-- A ordem Vault antes de CRON_SECRET segue o `FASE-0-SEGURANCA.md`: com CRON_SECRET definido e Vault vazio, o cron envia `x-cron-secret` vazio e os lembretes param.
-- A migração reagenda `process-notifications-every-minute` (a cada minuto, 1.440 execuções por dia) e `check-missed-doses` (a cada 10 minutos, 144 por dia) e remove `process-pending-notifications`.
 - A migração é aplicada com `source_path`, sem copiar nem editar o SQL.
+- A leitura do Vault é feita só por existência do nome, sem acessar valores.
