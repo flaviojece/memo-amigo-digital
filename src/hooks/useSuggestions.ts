@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { uniqueChannelName } from '@/lib/realtime';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
@@ -78,7 +79,7 @@ export function useSuggestions(patientId?: string) {
 
     // Setup realtime subscription
     const channel = supabase
-      .channel('suggestions-changes')
+      .channel(uniqueChannelName('suggestions-changes'))
       .on(
         'postgres_changes',
         {

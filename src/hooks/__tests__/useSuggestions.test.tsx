@@ -79,4 +79,17 @@ describe('useSuggestions', () => {
     expect(typeof result.current.approveSuggestion).toBe('function');
     expect(typeof result.current.rejectSuggestion).toBe('function');
   });
+
+  it('usa um canal realtime próprio para cada instância (evita tela branca)', async () => {
+    const { supabase } = await import('@/integrations/supabase/client');
+    const channelMock = vi.mocked(supabase.channel);
+    channelMock.mockClear();
+
+    renderHook(() => useSuggestions('paciente-1'), { wrapper: createWrapper() });
+    renderHook(() => useSuggestions('paciente-1'), { wrapper: createWrapper() });
+
+    const nomes = channelMock.mock.calls.map((call) => call[0]);
+    expect(nomes.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(nomes).size).toBe(nomes.length);
+  });
 });

@@ -1,5 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { uniqueChannelName } from "@/lib/realtime";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,7 @@ export function PatientsLocationList({ onBackToMore }: PatientsLocationListProps
 
     // Subscribe em location_sharing_settings
     const settingsChannel = supabase
-      .channel("patient-location-settings")
+      .channel(uniqueChannelName("patient-location-settings"))
       .on(
         "postgres_changes",
         {
@@ -74,7 +75,7 @@ export function PatientsLocationList({ onBackToMore }: PatientsLocationListProps
 
     // Subscribe em live_locations
     const locationsChannel = supabase
-      .channel("patient-live-locations")
+      .channel(uniqueChannelName("patient-live-locations"))
       .on(
         "postgres_changes",
         {

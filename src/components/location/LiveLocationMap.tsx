@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { uniqueChannelName } from "@/lib/realtime";
 import { LocationFreshness } from "./LocationFreshness";
 import { useQuery } from "@tanstack/react-query";
 import mapboxgl from "mapbox-gl";
@@ -330,7 +331,7 @@ export function LiveLocationMap({ patientId, onClose, variant = 'fullscreen', is
 
     // Subscribe em mudanças
     const channel = supabase
-      .channel(`live-location:${patientId}`)
+      .channel(uniqueChannelName(`live-location:${patientId}`))
       .on(
         "postgres_changes",
         {
