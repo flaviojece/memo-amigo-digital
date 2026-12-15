@@ -1,4 +1,3 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 import { corsHeaders, jsonResponse, serviceClient, getCallerUser, escapeHtml } from '../_shared/auth.ts';
 

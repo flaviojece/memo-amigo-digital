@@ -1,4 +1,3 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { corsHeaders, jsonResponse, serviceClient, getCallerUser } from "../_shared/auth.ts";
 import { notificarAnjos, type EventType, type EventData } from "../_shared/notifyGuardians.ts";
 
