@@ -1,21 +1,28 @@
-# Implantação da Fase 0 (aguardando a correção do web-push)
+# Implantação da Fase 0 (aguardando a remoção do import jsr:)
 
 Nada foi aplicado, implantado nem publicado. Nenhum arquivo do repositório será alterado, e nenhum segredo será criado (CRON_SECRET e ACTION_TOKEN_SECRET ficam por conta da migração).
 
 ## Situação atual (conferida, só leitura)
 
-- O commit 38c33f3 está no projeto. A migração não usa o Vault nem escreve em `storage.buckets`; cria o schema `private` e a tabela `private.chaves_internas`.
+- O commit fa30529 está no projeto. O `web-push` vem de `https://esm.sh/web-push@3.6.7?target=denonext` e não há mais imports `npm:` nas funções.
+- A migração não usa o Vault nem escreve em `storage.buckets`; cria o schema `private` e a tabela `private.chaves_internas`.
 - No banco: `private` ainda não existe; `cron.job` tem quatro jobs, incluindo `process-pending-notifications`; o bucket `medication-photos` está com `public = false`.
-- A verificação das edge functions ainda falha com um único erro:
+- Dez funções passam na verificação. Três ainda falham: `notify-guardians`, `process-notifications` e `send-emergency-alert`:
 
 ```text
-error: Could not find a matching package for 'npm:web-push@3.6.7' in the node_modules directory.
-at supabase/functions/_shared/webPush.ts:2:21
+error: Failed resolving types. Could not find a matching package for 'npm:openai@^4.52.5' in the node_modules directory.
+    at https://jsr.io/@supabase/functions-js/2.120.1/src/edge-runtime.d.ts:192:25
 ```
 
 ## O que falta do seu lado
 
-Ajustar o import de `web-push` em `supabase/functions/_shared/webPush.ts` (por exemplo, para uma URL `https://esm.sh/...`, como foi feito com o supabase-js) e enviar o commit para a branch sincronizada.
+Remover a linha 1 de `supabase/functions/notify-guardians/index.ts`, `supabase/functions/process-notifications/index.ts` e `supabase/functions/send-emergency-alert/index.ts`:
+
+```text
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+```
+
+Depois, enviar o commit para a branch sincronizada.
 
 ## Quando você avisar, nesta ordem
 
@@ -36,5 +43,6 @@ Em qualquer falha: parar e mostrar o erro, sem contornar. Nada de mudanças em R
 ## Detalhes técnicos
 
 - A migração é aplicada pela ferramenta de migração apontando para o próprio arquivo (`source_path`), para que o SQL rode byte a byte.
-- O import `npm:web-push@3.6.7` já existia na versão das funções que está no ar; o erro é da verificação de build, e o deploy não foi tentado.
+- A linha `jsr:` só carrega tipos; as outras dez funções não a usam e passam. O deploy não foi tentado.
+- O item 0 roda a verificação função por função, porque ela para no primeiro erro e pode esconder os seguintes.
 - O item 6 lê `private.chaves_internas` selecionando apenas a coluna `nome`.
