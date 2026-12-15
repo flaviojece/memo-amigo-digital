@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "13.0.5"
   }
   public: {
     Tables: {
@@ -31,6 +31,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           date: string
@@ -78,6 +79,7 @@ export type Database = {
           user_agent: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           created_at?: string
@@ -115,6 +117,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           activated_at?: string | null
           contacts_notified?: Json | null
@@ -151,6 +154,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           email?: string | null
@@ -194,6 +198,7 @@ export type Database = {
           responded_at: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           access_level?: string
           created_at?: string | null
@@ -243,6 +248,7 @@ export type Database = {
           quiet_hours_start: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           enabled?: boolean
@@ -303,6 +309,7 @@ export type Database = {
           status: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           access_level?: string
           created_at?: string | null
@@ -367,6 +374,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accuracy?: number | null
           battery_level?: number | null
@@ -406,6 +414,7 @@ export type Database = {
           speed: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accuracy?: number | null
           heading?: number | null
@@ -444,6 +453,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accuracy_threshold_meters?: number | null
           consent_given_at?: string | null
@@ -487,6 +497,7 @@ export type Database = {
           taken_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -531,10 +542,11 @@ export type Database = {
           start_date: string
           stock_alert_at: number
           stock_quantity: number | null
-          times: Json
+          times: NonNullable<Json>
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean | null
           created_at?: string | null
@@ -548,7 +560,7 @@ export type Database = {
           start_date: string
           stock_alert_at?: number
           stock_quantity?: number | null
-          times: Json
+          times: NonNullable<Json>
           updated_at?: string | null
           user_id: string
         }
@@ -565,7 +577,7 @@ export type Database = {
           start_date?: string
           stock_alert_at?: number
           stock_quantity?: number | null
-          times?: Json
+          times?: NonNullable<Json>
           updated_at?: string | null
           user_id?: string
         }
@@ -587,6 +599,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           body: string
@@ -643,6 +656,7 @@ export type Database = {
           notifications_enabled: boolean | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           email?: string | null
@@ -672,6 +686,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string | null
@@ -703,12 +718,13 @@ export type Database = {
           patient_response: string | null
           responded_at: string | null
           status: Database["public"]["Enums"]["suggestion_status"] | null
-          suggestion_data: Json
+          suggestion_data: NonNullable<Json>
           target_appointment_id: string | null
           target_medication_id: string | null
           type: Database["public"]["Enums"]["suggestion_type"]
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           angel_id: string
           created_at?: string | null
@@ -717,7 +733,7 @@ export type Database = {
           patient_response?: string | null
           responded_at?: string | null
           status?: Database["public"]["Enums"]["suggestion_status"] | null
-          suggestion_data: Json
+          suggestion_data: NonNullable<Json>
           target_appointment_id?: string | null
           target_medication_id?: string | null
           type: Database["public"]["Enums"]["suggestion_type"]
@@ -731,7 +747,7 @@ export type Database = {
           patient_response?: string | null
           responded_at?: string | null
           status?: Database["public"]["Enums"]["suggestion_status"] | null
-          suggestion_data?: Json
+          suggestion_data?: NonNullable<Json>
           target_appointment_id?: string | null
           target_medication_id?: string | null
           type?: Database["public"]["Enums"]["suggestion_type"]
@@ -761,6 +777,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -781,7 +798,7 @@ export type Database = {
     }
     Functions: {
       admin_live_locations: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           full_name: string
           latitude: number
@@ -791,7 +808,7 @@ export type Database = {
         }[]
       }
       admin_patient_counts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           angels_count: number
           appointments_count: number
@@ -804,7 +821,7 @@ export type Database = {
         }[]
       }
       consultas_de_amanha: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           appointment_id: string
           data: string
@@ -814,6 +831,10 @@ export type Database = {
           preparation: string
           specialty: string
         }[]
+      }
+      get_action_token_secret: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       get_adherence_by_day: {
         Args: { _days?: number; _patient_id: string }
@@ -833,7 +854,7 @@ export type Database = {
           tomadas: number
         }[]
       }
-      get_admin_stats: { Args: never; Returns: Json }
+      get_admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       get_guardians_to_notify: {
         Args: { _notification_type: string; _patient_id: string }
         Returns: {
@@ -865,8 +886,12 @@ export type Database = {
         Returns: boolean
       }
       is_invitation_valid: { Args: { invitation_id: string }; Returns: boolean }
-      is_system_empty: { Args: never; Returns: boolean }
-      limpar_historico_localizacao: { Args: never; Returns: number }
+      is_system_empty: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_trusted_caller: { Args: Record<PropertyKey, never>; Returns: boolean }
+      limpar_historico_localizacao: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       minhas_visualizacoes_localizacao: {
         Args: { _dias?: number }
         Returns: {
@@ -875,7 +900,7 @@ export type Database = {
         }[]
       }
       registrar_doses_perdidas: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           horario: string
           medication_id: string
@@ -887,6 +912,7 @@ export type Database = {
         Args: { _patient_id: string }
         Returns: undefined
       }
+      verify_cron_secret: { Args: { _secret: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "user" | "angel"
