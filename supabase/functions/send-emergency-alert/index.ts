@@ -153,7 +153,7 @@ Dr. Memo - Cuidado Sênior`;
               port: 465,
               tls: true,
               auth: {
-                username: "contato@mouramente.com.br",
+                username: "contato@drmemo.com.br",
                 password: Deno.env.get("HOSTINGER_EMAIL_PASSWORD") || "",
               },
             },
@@ -161,7 +161,7 @@ Dr. Memo - Cuidado Sênior`;
 
           try {
             await smtpClient.send({
-              from: "Dr. Memo Emergência <contato@mouramente.com.br>",
+              from: "Dr. Memo Emergência <contato@drmemo.com.br>",
               to: contact.email,
               subject: `🚨 EMERGÊNCIA: ${String(profile.full_name ?? '').replace(/[\r\n]/g, ' ').slice(0, 80)} precisa de ajuda!`,
               content: "auto",

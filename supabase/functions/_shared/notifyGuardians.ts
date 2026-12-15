@@ -161,7 +161,7 @@ export async function notificarAnjos(
           hostname: "smtp.hostinger.com",
           port: 465,
           tls: true,
-          auth: { username: "contato@mouramente.com.br", password: senhaSmtp },
+          auth: { username: "contato@drmemo.com.br", password: senhaSmtp },
         },
       });
 
@@ -169,7 +169,7 @@ export async function notificarAnjos(
         if (!anjo.guardian_email) continue;
         try {
           await client.send({
-            from: "Dr. Memo <contato@mouramente.com.br>",
+            from: "Dr. Memo <contato@drmemo.com.br>",
             to: anjo.guardian_email,
             subject: assunto,
             html: emailHtml(assunto, corpo),

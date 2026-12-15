@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
         port: 465,
         tls: true,
         auth: {
-          username: "contato@mouramente.com.br",
+          username: "contato@drmemo.com.br",
           password: Deno.env.get("HOSTINGER_EMAIL_PASSWORD") || "",
         },
       },
@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
 
     try {
       await client.send({
-        from: "Dr. Memo <contato@mouramente.com.br>",
+        from: "Dr. Memo <contato@drmemo.com.br>",
         to: patient.email,
         subject: `${angelName} sugeriu: ${typeLabel}`,
         content: "auto",

@@ -162,7 +162,7 @@ const handler = async (req: Request): Promise<Response> => {
         port: 465,
         tls: true,
         auth: {
-          username: "contato@mouramente.com.br",
+          username: "contato@drmemo.com.br",
           password: Deno.env.get("HOSTINGER_EMAIL_PASSWORD") || "",
         },
       },
@@ -170,7 +170,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     try {
       await client.send({
-        from: "Dr. Memo <contato@mouramente.com.br>",
+        from: "Dr. Memo <contato@drmemo.com.br>",
         to: invited_email,
         subject: `${(patientProfile?.full_name || "Um paciente").replace(/[\r\n]/g, " ").slice(0, 80)} convidou você para ser um Anjo no Dr. Memo`,
         content: "auto",
