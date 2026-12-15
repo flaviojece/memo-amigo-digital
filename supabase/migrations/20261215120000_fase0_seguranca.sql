@@ -1,3 +1,4 @@
+-- lovable-cron-fallback-reviewed: os dois jobs já existem no ar com a mesma frequência (1440 + 144 = 1584 execuções/dia); esta migração só passa a enviar o x-cron-secret e REMOVE o job duplicado de 5 em 5 minutos (-288/dia, de 1872 para 1584). Lembrete de remédio precisa sair no minuto do horário e o aviso de dose perdida poucos minutos após o atraso; não há evento no banco que dispare a passagem do horário.
 -- =====================================================================
 -- Fase 0 — correções de segurança (auditoria de 15/12/2026)
 --

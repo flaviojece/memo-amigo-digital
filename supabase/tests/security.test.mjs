@@ -301,6 +301,12 @@ test('Cron (conexão direta) continua rodando as funções agendadas', async () 
   await db.query('select public.limpar_historico_localizacao()');
 });
 
+test('Primeira linha da migração traz o marcador de revisão do cron exigido pelo Lovable', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../migrations/20261215120000_fase0_seguranca.sql', import.meta.url), 'utf8');
+  assert.match(sql.split(/\r?\n/)[0], /^-- lovable-cron-fallback-reviewed: \S/);
+});
+
 test('Chaves internas são geradas pela própria migração', async () => {
   const { rows } = await db.query(
     `select nome as name, length(valor) as n from private.chaves_internas
