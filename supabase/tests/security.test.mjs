@@ -271,6 +271,36 @@ test('Migração não escreve em storage.buckets (a ferramenta do Lovable recusa
   assert.doesNotMatch(code, /storage\.buckets/i);
 });
 
+test('Migração segue as regras da ferramenta do Lovable (sem mover função nem revogar de authenticated)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../migrations/20261215120000_fase0_seguranca.sql', import.meta.url), 'utf8');
+  const code = sql.split('\n').filter((l) => !l.trim().startsWith('--')).join('\n').toLowerCase();
+  assert.doesNotMatch(code, /set schema/, 'move função de schema');
+  assert.doesNotMatch(code, /on all functions/, 'revogação em bloco de funções');
+  for (const stmt of code.split(';')) {
+    if (/revoke[\s\S]*on function/.test(stmt)) {
+      assert.doesNotMatch(stmt, /\bauthenticated\b/, `revoga de authenticated: ${stmt.trim().slice(0, 120)}`);
+    }
+  }
+});
+
+test('A2: usuário logado não roda funções do cron', async () => {
+  for (const sql of [
+    'select * from public.consultas_de_amanha()',
+    'select * from public.registrar_doses_perdidas()',
+    'select public.limpar_historico_localizacao()',
+  ]) {
+    const error = await errorOf(() => asUser(db, attacker, (tx) => tx.query(sql)));
+    assert.ok(error, `usuário logado conseguiu executar: ${sql}`);
+  }
+});
+
+test('Cron (conexão direta) continua rodando as funções agendadas', async () => {
+  await db.query('select * from public.consultas_de_amanha()');
+  await db.query('select * from public.registrar_doses_perdidas()');
+  await db.query('select public.limpar_historico_localizacao()');
+});
+
 test('Chaves internas são geradas pela própria migração', async () => {
   const { rows } = await db.query(
     `select nome as name, length(valor) as n from private.chaves_internas

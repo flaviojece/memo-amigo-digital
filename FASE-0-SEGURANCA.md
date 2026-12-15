@@ -1,6 +1,6 @@
 # Fase 0: correções de segurança
 
-`npm run test:db` 29/29 · `deno check` das 13 funções sem erros · `npm test` 33/33 · `npm run typecheck` limpo · `npm run build` OK
+`npm run test:db` 32/32 · `deno check` das 13 funções sem erros · `npm test` 33/33 · `npm run typecheck` limpo · `npm run build` OK
 
 ## O que foi corrigido
 
