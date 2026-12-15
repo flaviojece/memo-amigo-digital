@@ -1,15 +1,15 @@
-# Implantação da Fase 0 de segurança (commit 164b138)
+# Implantação da Fase 0 de segurança (commit b847bb1, enviado como 164b138)
 
 Somente implantação do que já está no repositório. Nenhum arquivo será alterado, reescrito ou "melhorado". Nenhum segredo será criado por mim: a migração gera `cron_secret` e `action_token_secret` no Vault. Se qualquer etapa falhar, paro e mostro o erro completo.
 
 ## Situação conferida agora
 
-- O commit 164b138 ainda não está no projeto. O arquivo `supabase/migrations/20261215120000_fase0_seguranca.sql` presente aqui é o da versão anterior: ainda escreve em `storage.buckets` e não cria segredos no Vault.
-- A implantação só começa depois que o commit 164b138 aparecer no projeto.
+- O conteúdo do commit chegou ao projeto com o identificador b847bb1 ("fix: gera segredos internos no Vault e remove escrita em storage.buckets"). O identificador 164b138 não existe aqui; confirme que b847bb1 é o mesmo commit que você enviou.
+- A migração atual tem 430 linhas, não escreve mais em `storage.buckets` e cria `cron_secret` e `action_token_secret` no Vault quando não existem.
+- As dez edge functions da lista existem no projeto.
 
 ## Etapas, nesta ordem
 
-0. Confirmar que 164b138 está no projeto e que a migração não escreve mais em `storage.buckets`. Se não estiver, parar e avisar.
 1. Aplicar `supabase/migrations/20261215120000_fase0_seguranca.sql` byte a byte, a partir do próprio arquivo.
 2. Deploy das edge functions: mark-medication-taken, process-notifications, check-missed-doses, send-invitation-email, send-emergency-alert, extract-prescription, create-first-admin, accept-invitation, notify-guardians, notify-patient-suggestion.
 3. Publicar o app (por causa de `src/sw.ts`), após conferir o resultado da verificação de segurança exigida antes de publicar.
