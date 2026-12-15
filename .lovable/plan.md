@@ -4,7 +4,7 @@ Somente implantação do que já está no repositório. Nenhum arquivo será alt
 
 ## Situação conferida agora
 
-- O conteúdo do commit chegou ao projeto com o identificador b847bb1 ("fix: gera segredos internos no Vault e remove escrita em storage.buckets"); o identificador 164b138 não existe aqui, o que é normal quando a sincronização regrava o commit.
+- O conteúdo do commit chegou ao projeto com o identificador b847bb1 ("fix: gera segredos internos no Vault e remove escrita em storage.buckets"). O identificador 164b138 não existe aqui; confirme que b847bb1 é o mesmo commit que você enviou.
 - A migração atual tem 430 linhas, não escreve mais em `storage.buckets` e cria `cron_secret` e `action_token_secret` no Vault quando não existem.
 - As dez edge functions da lista existem no projeto.
 
