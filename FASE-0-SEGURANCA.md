@@ -1,6 +1,6 @@
 # Fase 0: correções de segurança
 
-`npm run test:db` 23/23 · `npm test` 33/33 · `npm run typecheck` limpo · `npm run build` OK
+`npm run test:db` 26/26 · `npm test` 33/33 · `npm run typecheck` limpo · `npm run build` OK
 
 ## O que foi corrigido
 
@@ -30,38 +30,19 @@ npm run test:db
 
 O teste sobe um Postgres embutido (PGlite) com todas as migrações aplicadas. Não precisa de Docker e não mexe na produção.
 
-## Para publicar (sua parte, nesta ordem)
+## Para publicar (sua parte)
 
-1. **Gere dois valores aleatórios.** Rode o comando abaixo duas vezes no PowerShell e guarde os resultados como "valor 1" e "valor 2":
-   ```powershell
-   [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
-   ```
-2. **Grave o valor 1 no Vault, antes de tudo.** No SQL Editor do Supabase, rode:
-   ```sql
-   select vault.create_secret('VALOR_1', 'cron_secret');
-   ```
-   Troque `VALOR_1` pelo valor 1.
-3. **Cadastre os segredos das funções.** No painel do Supabase, abra Edge Functions → Secrets (no Lovable, Cloud → Secrets) e crie:
-   - `CRON_SECRET` com o valor 1
-   - `ACTION_TOKEN_SECRET` com o valor 2
-   - `APP_PUBLIC_URL` com `https://drmemo.com.br` (confira se já existe)
-4. **Aplique a migração** `20261215120000_fase0_seguranca.sql`, pelo Lovable ou com `supabase db push`.
-5. **Publique as funções alteradas:**
-   - `mark-medication-taken`
-   - `process-notifications`
-   - `check-missed-doses`
-   - `send-invitation-email`
-   - `send-emergency-alert`
-   - `extract-prescription`
-   - `create-first-admin`
-   - `accept-invitation`
-   - `notify-guardians` (usa o `_shared`, que foi alterado)
-6. **Publique o app**, para o service worker novo entrar no ar.
-7. **Faça um teste rápido em produção.** Entre como paciente, como anjo e como admin. Recuse um convite, confirme um remédio pela notificação e abra o mapa do admin.
+**Não há segredo para criar nem copiar.** A migração gera sozinha, dentro do banco, os dois segredos internos (`cron_secret` e `action_token_secret`) e os guarda no Vault. As funções leem esses valores direto do banco, e ninguém vê os valores.
 
-**Se pular o passo 3:** os lembretes continuam funcionando, mas sem a trava do cron (aparece um aviso no log), e o botão "Tomei" não aparece na notificação.
+1. **Aplique a migração** `20261215120000_fase0_seguranca.sql`, pelo Lovable ou com `supabase db push`.
+2. **Publique as funções alteradas:** `mark-medication-taken`, `process-notifications`, `check-missed-doses`, `send-invitation-email`, `send-emergency-alert`, `extract-prescription`, `create-first-admin`, `accept-invitation`, `notify-guardians` e `notify-patient-suggestion`. As duas últimas usam o `_shared`, que foi alterado.
+3. **Publique o app**, para o service worker novo entrar no ar.
+4. **Confira se o bucket `medication-photos` está privado** (`public = false`). A migração não mexe em `storage.buckets`, porque a ferramenta do Lovable recusa. Se o bucket estiver público, desligue a opção "Public" nas configurações de Storage.
+5. **Faça um teste rápido:** entre como paciente, como anjo e como admin. Recuse um convite, confirme um remédio pela notificação e abra o mapa do admin.
 
-**A ordem importa:** se o `CRON_SECRET` existir nas funções sem o valor no Vault, o cron passa a ser recusado e os lembretes param. A migração avisa (warning) quando o segredo do Vault não existe.
+**Ordem segura:** antes da migração, as funções novas aceitam o cron com um aviso no log, então os lembretes não param. Depois da migração, o cron passa a exigir o segredo, e ele já está no lugar.
+
+**Não crie** `CRON_SECRET` nem `ACTION_TOKEN_SECRET` nas Edge Functions. Se existirem, elas têm prioridade sobre o Vault, e um `CRON_SECRET` diferente do Vault faria o cron ser recusado.
 
 ## Continua sendo sua parte
 
@@ -74,5 +55,5 @@ O teste sobe um Postgres embutido (PGlite) com todas as migrações aplicadas. N
 
 - Dois erros de tipo antigos nas funções: `PushSubscription` em `_shared/notifyGuardians.ts` e `error` como `unknown` em `process-notifications`. Eles já existiam antes e não impedem o deploy.
 - O botão "Adiar 10 min" da notificação ainda não reagenda nada.
-- Hoje a trava do cron deixa passar quando o `CRON_SECRET` não existe. Depois de configurá-lo, vale tornar a trava obrigatória.
+- A trava do cron só deixa passar se a função `verify_cron_secret` ainda não existir (migração pendente). Depois da implantação, vale remover essa tolerância.
 - Funções criadas no futuro pelo Lovable recebem permissão padrão de execução para anônimos. Toda função nova `security definer` precisa de `revoke ... from public, anon`.

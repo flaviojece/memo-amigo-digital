@@ -264,10 +264,41 @@ test('Histórico de localização some para o anjo quando o compartilhamento est
   assert.equal(rows.length, 0);
 });
 
-test('Bucket de fotos de medicamento existe e é privado', async () => {
-  const { rows } = await db.query(`select public from storage.buckets where id = 'medication-photos'`);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].public, false);
+test('Migração não escreve em storage.buckets (a ferramenta do Lovable recusa)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../migrations/20261215120000_fase0_seguranca.sql', import.meta.url), 'utf8');
+  const code = sql.split('\n').filter((l) => !l.trim().startsWith('--')).join('\n');
+  assert.doesNotMatch(code, /storage\.buckets/i);
+});
+
+test('Segredos internos são gerados no Vault pela própria migração', async () => {
+  const { rows } = await db.query(
+    `select name, length(decrypted_secret) as n from vault.decrypted_secrets
+     where name in ('cron_secret', 'action_token_secret') order by name`,
+  );
+  assert.deepEqual(rows.map((r) => r.name), ['action_token_secret', 'cron_secret']);
+  for (const row of rows) assert.ok(row.n >= 64, `segredo ${row.name} curto demais`);
+});
+
+test('verify_cron_secret confere o segredo e só a service role pode chamar', async () => {
+  const { rows: [secret] } = await db.query(`select decrypted_secret as v from vault.decrypted_secrets where name = 'cron_secret'`);
+  const ok = await asService(db, (tx) => tx.query('select public.verify_cron_secret($1) as ok', [secret.v]));
+  assert.equal(ok.rows[0].ok, true);
+  const wrong = await asService(db, (tx) => tx.query(`select public.verify_cron_secret('errado') as ok`));
+  assert.equal(wrong.rows[0].ok, false);
+  for (const user of [null, attacker]) {
+    const error = await errorOf(() => asUser(db, user, (tx) => tx.query(`select public.verify_cron_secret('x')`)));
+    assert.ok(error, 'usuário da API conseguiu testar o segredo do cron');
+  }
+});
+
+test('Segredo do botão "Tomei" só é lido pela service role', async () => {
+  const svc = await asService(db, (tx) => tx.query('select public.get_action_token_secret() as s'));
+  assert.ok(svc.rows[0].s.length >= 64);
+  for (const user of [null, attacker]) {
+    const error = await errorOf(() => asUser(db, user, (tx) => tx.query('select public.get_action_token_secret()')));
+    assert.ok(error, 'usuário da API leu o segredo do botão Tomei');
+  }
 });
 
 test('Cron envia o segredo x-cron-secret e não há job duplicado de notificações', async () => {

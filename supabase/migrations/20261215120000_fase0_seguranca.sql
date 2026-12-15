@@ -7,8 +7,13 @@
 -- A4  admin podia se tornar anjo de qualquer paciente e apagar a auditoria
 -- A5  admin_live_locations gravava numa coluna inexistente e sempre falhava
 -- +   histórico de localização visível com compartilhamento desligado
--- +   bucket medication-photos garantido como privado
+-- +   segredos internos (cron e botão "Tomei") gerados no Vault pelo próprio
+--     banco: ninguém precisa ver, digitar nem copiar os valores
 -- +   cron passa a enviar x-cron-secret (lido do Vault)
+--
+-- O bucket medication-photos NÃO é alterado aqui (a ferramenta de migração
+-- do Lovable recusa escrita em storage.buckets): conferir no painel que ele
+-- está privado.
 --
 -- Testes: supabase/tests/security.test.mjs  (npm run test:db)
 -- =====================================================================
@@ -327,27 +332,63 @@ create policy "Guardians can view patient location history"
   );
 
 -- ---------------------------------------------------------------------
--- Storage: bucket de fotos de medicamento garantido como privado.
--- ---------------------------------------------------------------------
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('medication-photos', 'medication-photos', false, 5242880,
-        array['image/jpeg', 'image/png', 'image/webp'])
-on conflict (id) do update
-  set public = false,
-      file_size_limit = excluded.file_size_limit,
-      allowed_mime_types = excluded.allowed_mime_types;
-
--- ---------------------------------------------------------------------
--- Cron: as edge functions chamadas pelo agendador exigem x-cron-secret.
--- O valor fica no Vault (nome "cron_secret") e também no segredo
--- CRON_SECRET das edge functions. O job duplicado de 5 em 5 minutos sai.
+-- Segredos internos: gerados aqui, dentro do banco, e guardados no Vault.
+-- As edge functions conferem/leem pelas funções abaixo (só service role).
 -- ---------------------------------------------------------------------
 do $$
 begin
   if not exists (select 1 from vault.decrypted_secrets where name = 'cron_secret') then
-    raise warning 'Segredo "cron_secret" não existe no Vault. Crie-o ANTES de definir CRON_SECRET nas edge functions, senão o cron passa a ser recusado (ver FASE-0-SEGURANCA.md).';
+    perform vault.create_secret(
+      replace(gen_random_uuid()::text || gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
+      'cron_secret',
+      'Header x-cron-secret enviado pelo pg_cron às edge functions'
+    );
   end if;
+  if not exists (select 1 from vault.decrypted_secrets where name = 'action_token_secret') then
+    perform vault.create_secret(
+      replace(gen_random_uuid()::text || gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
+      'action_token_secret',
+      'Chave HMAC do botão "Tomei" das notificações'
+    );
+  end if;
+end;
+$$;
 
+create or replace function public.verify_cron_secret(_secret text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(_secret, '') <> ''
+     and exists (
+       select 1 from vault.decrypted_secrets
+       where name = 'cron_secret' and decrypted_secret = _secret
+     )
+$$;
+
+create or replace function public.get_action_token_secret()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select decrypted_secret from vault.decrypted_secrets where name = 'action_token_secret'
+$$;
+
+revoke all on function public.verify_cron_secret(text) from public, anon, authenticated;
+revoke all on function public.get_action_token_secret() from public, anon, authenticated;
+grant execute on function public.verify_cron_secret(text) to service_role;
+grant execute on function public.get_action_token_secret() to service_role;
+
+-- ---------------------------------------------------------------------
+-- Cron: as edge functions chamadas pelo agendador exigem x-cron-secret,
+-- lido do Vault (gerado acima). O job duplicado de 5 em 5 minutos sai.
+-- ---------------------------------------------------------------------
+do $$
+begin
   perform cron.unschedule(jobname)
   from cron.job
   where jobname in ('process-pending-notifications',

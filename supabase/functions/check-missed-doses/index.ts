@@ -35,11 +35,11 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
-  if (!isAuthorizedCron(req)) {
+  const supabase = serviceClient();
+  if (!(await isAuthorizedCron(req, supabase))) {
     return jsonResponse({ error: "Não autorizado" }, 401);
   }
 
-  const supabase = serviceClient();
   const agora = horaLocal();
   let dosesAvisadas = 0;
   let consultasAvisadas = 0;

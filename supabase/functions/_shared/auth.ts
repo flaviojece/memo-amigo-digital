@@ -52,16 +52,23 @@ function timingSafeEqual(a: string, b: string): boolean {
 
 /**
  * Funções chamadas pelo cron exigem o header `x-cron-secret`.
- * Enquanto o segredo CRON_SECRET não estiver configurado, a chamada passa
+ *
+ * O segredo é gerado pela migração da Fase 0 dentro do Vault e conferido no
+ * banco (`verify_cron_secret`, só service role) — ninguém precisa copiá-lo.
+ * Se a migração ainda não foi aplicada (função inexistente), a chamada passa
  * com aviso no log, para não derrubar os lembretes durante a implantação.
  */
-export function isAuthorizedCron(req: Request): boolean {
-  const expected = Deno.env.get('CRON_SECRET');
-  if (!expected) {
-    console.warn('[cron] CRON_SECRET não configurado: chamada aceita sem verificação');
+export async function isAuthorizedCron(req: Request, admin: SupabaseClient): Promise<boolean> {
+  const received = req.headers.get('x-cron-secret') ?? '';
+  const fromEnv = Deno.env.get('CRON_SECRET');
+  if (fromEnv) return timingSafeEqual(received, fromEnv);
+
+  const { data, error } = await admin.rpc('verify_cron_secret', { _secret: received });
+  if (error) {
+    console.warn('[cron] verify_cron_secret indisponível (migração da Fase 0 pendente?): chamada aceita', error.message);
     return true;
   }
-  return timingSafeEqual(req.headers.get('x-cron-secret') ?? '', expected);
+  return data === true;
 }
 
 // ---------------------------------------------------------------------
@@ -70,6 +77,18 @@ export function isAuthorizedCron(req: Request): boolean {
 // daquele usuário, e por tempo limitado.
 // ---------------------------------------------------------------------
 const ACTION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+let cachedActionSecret: string | null = null;
+
+/** Chave HMAC: do ambiente, se existir; senão do Vault (gerada pela migração). */
+async function actionSecret(admin: SupabaseClient): Promise<string | null> {
+  const fromEnv = Deno.env.get('ACTION_TOKEN_SECRET');
+  if (fromEnv) return fromEnv;
+  if (cachedActionSecret) return cachedActionSecret;
+  const { data, error } = await admin.rpc('get_action_token_secret');
+  if (error || typeof data !== 'string' || !data) return null;
+  cachedActionSecret = data;
+  return data;
+}
 
 async function hmacHex(secret: string, message: string): Promise<string> {
   const key = await crypto.subtle.importKey(
@@ -94,15 +113,22 @@ function actionMessage(action: MedicationAction, expiresAt: number): string {
 }
 
 /** Gera `<expiraEm>.<assinatura>`, ou null se ACTION_TOKEN_SECRET não estiver configurado. */
-export async function signMedicationAction(action: MedicationAction): Promise<string | null> {
-  const secret = Deno.env.get('ACTION_TOKEN_SECRET');
+export async function signMedicationAction(
+  admin: SupabaseClient,
+  action: MedicationAction,
+): Promise<string | null> {
+  const secret = await actionSecret(admin);
   if (!secret) return null;
   const expiresAt = Date.now() + ACTION_TOKEN_TTL_MS;
   return `${expiresAt}.${await hmacHex(secret, actionMessage(action, expiresAt))}`;
 }
 
-export async function verifyMedicationAction(action: MedicationAction, token: unknown): Promise<boolean> {
-  const secret = Deno.env.get('ACTION_TOKEN_SECRET');
+export async function verifyMedicationAction(
+  admin: SupabaseClient,
+  action: MedicationAction,
+  token: unknown,
+): Promise<boolean> {
+  const secret = await actionSecret(admin);
   if (!secret || typeof token !== 'string') return false;
   const [expiresRaw, signature] = token.split('.');
   const expiresAt = Number(expiresRaw);

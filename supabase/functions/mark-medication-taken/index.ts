@@ -39,6 +39,7 @@ Deno.serve(async (req) => {
     } else if (
       typeof user_id === 'string' &&
       (await verifyMedicationAction(
+        supabase,
         { userId: user_id, medicationId: medication_id, scheduledTime: scheduled_time },
         action_token,
       ))

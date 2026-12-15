@@ -74,6 +74,9 @@ const SUPABASE_STUBS = `
   create schema vault;
   create table vault.secrets (id uuid primary key default gen_random_uuid(), name text unique, secret text);
   create view vault.decrypted_secrets as select id, name, secret as decrypted_secret from vault.secrets;
+  create function vault.create_secret(new_secret text, new_name text default null,
+    new_description text default '', new_key_id uuid default null) returns uuid
+  language sql as $$ insert into vault.secrets (name, secret) values (new_name, new_secret) returning id $$;
 
   create publication supabase_realtime;
 

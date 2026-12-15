@@ -11,18 +11,18 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
-  if (!isAuthorizedCron(req)) {
-    return new Response(JSON.stringify({ error: 'Não autorizado' }), {
-      status: 401,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  }
-
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
+
+    if (!(await isAuthorizedCron(req, supabase))) {
+      return new Response(JSON.stringify({ error: 'Não autorizado' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     console.log('🔔 Processing scheduled notifications...');
 
@@ -77,14 +77,14 @@ Deno.serve(async (req) => {
         // 2. Preparar payload da notificação
         const isMedication = notification.type === 'medication';
         const actionToken = isMedication && notification.medication_id
-          ? await signMedicationAction({
+          ? await signMedicationAction(supabase, {
               userId: notification.user_id,
               medicationId: notification.medication_id,
               scheduledTime: notification.scheduled_for,
             })
           : null;
         if (isMedication && !actionToken) {
-          console.warn('[process-notifications] ACTION_TOKEN_SECRET ausente: notificação sai sem o botão "Tomei"');
+          console.warn('[process-notifications] segredo do botão "Tomei" indisponível: notificação sai sem o botão');
         }
         const payload = {
           title: notification.title,
