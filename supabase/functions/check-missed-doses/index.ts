@@ -1,4 +1,4 @@
-import { corsHeaders, jsonResponse, serviceClient } from "../_shared/auth.ts";
+import { corsHeaders, isAuthorizedCron, jsonResponse, serviceClient } from "../_shared/auth.ts";
 import { notificarAnjos } from "../_shared/notifyGuardians.ts";
 
 /**
@@ -34,6 +34,9 @@ function emSilencio(hora: string, inicio: string, fim: string): boolean {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
+  }
+  if (!isAuthorizedCron(req)) {
+    return jsonResponse({ error: "Não autorizado" }, 401);
   }
 
   const supabase = serviceClient();

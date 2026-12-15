@@ -29,6 +29,16 @@ serve(async (req) => {
       }
     );
 
+    // Se SETUP_SECRET estiver configurado, a criação do primeiro admin exige
+    // o header x-setup-secret — protege um banco recém-criado de ser tomado.
+    const setupSecret = Deno.env.get('SETUP_SECRET');
+    if (setupSecret && req.headers.get('x-setup-secret') !== setupSecret) {
+      return new Response(JSON.stringify({ error: 'Não autorizado' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const { email, password, fullName }: CreateAdminRequest = await req.json();
 
     if (!email || !password) {

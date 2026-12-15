@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
-import { corsHeaders, jsonResponse, serviceClient, getCallerUser } from '../_shared/auth.ts';
+import { corsHeaders, jsonResponse, serviceClient, getCallerUser, escapeHtml } from '../_shared/auth.ts';
 
 interface EmergencyAlertRequest {
   activationId: string;
@@ -24,7 +24,19 @@ Deno.serve(async (req) => {
     if (!caller) return jsonResponse({ error: 'Não autorizado' }, 401);
     const userId = caller.id;
 
-    const { activationId, location }: EmergencyAlertRequest = await req.json();
+    const { activationId, location: rawLocation }: EmergencyAlertRequest = await req.json();
+
+    // A localização vira link e HTML no e-mail: só aceita números em faixa válida.
+    const isCoord = (v: unknown, max: number) =>
+      typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
+    const location =
+      rawLocation && isCoord(rawLocation.latitude, 90) && isCoord(rawLocation.longitude, 180)
+        ? {
+            latitude: rawLocation.latitude,
+            longitude: rawLocation.longitude,
+            accuracy: Number.isFinite(rawLocation.accuracy) ? Math.max(0, rawLocation.accuracy) : 0,
+          }
+        : undefined;
 
     // A ativação precisa existir e pertencer ao usuário chamador
     const { data: activation, error: activationError } = await supabase
@@ -99,7 +111,7 @@ Dr. Memo - Cuidado Sênior`;
               
               <div style="background: white; padding: 30px; border-radius: 0 0 8px 8px;">
                 <p style="font-size: 18px; color: #4D3E2A; font-weight: bold;">
-                  ${profile.full_name} ativou o botão de emergência!
+                  ${escapeHtml(profile.full_name)} ativou o botão de emergência!
                 </p>
                 
                 ${location ? `
@@ -152,7 +164,7 @@ Dr. Memo - Cuidado Sênior`;
             await smtpClient.send({
               from: "Dr. Memo Emergência <contato@mouramente.com.br>",
               to: contact.email,
-              subject: `🚨 EMERGÊNCIA: ${profile.full_name} precisa de ajuda!`,
+              subject: `🚨 EMERGÊNCIA: ${String(profile.full_name ?? '').replace(/[\r\n]/g, ' ').slice(0, 80)} precisa de ajuda!`,
               content: "auto",
               html: emailHtml,
             });
@@ -198,7 +210,7 @@ Dr. Memo - Cuidado Sênior`;
   } catch (error) {
     console.error('❌ Error processing emergency:', error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: 'Não foi possível enviar o alerta' }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
     );
   }

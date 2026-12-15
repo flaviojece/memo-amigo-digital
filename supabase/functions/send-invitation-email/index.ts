@@ -1,5 +1,5 @@
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
-import { corsHeaders, jsonResponse, serviceClient, getCallerUser } from '../_shared/auth.ts';
+import { corsHeaders, jsonResponse, serviceClient, getCallerUser, escapeHtml } from '../_shared/auth.ts';
 
 interface InvitationEmailRequest {
   invitation_token: string;
@@ -7,14 +7,18 @@ interface InvitationEmailRequest {
   site_url: string;
 }
 
-// Só permite links de aceite para domínios do próprio app (evita phishing)
-const ALLOWED_SITE_HOSTS = [/\.lovable\.app$/, /\.lovableproject\.com$/, /^localhost(:\d+)?$/];
+// O link de aceite aponta sempre para o endereço oficial do app (evita phishing).
+// Só em desenvolvimento local o link pode apontar para localhost.
+const MAX_MESSAGE_LENGTH = 500;
+const MAX_INVITATIONS_PER_DAY = 10;
+
 function safeSiteUrl(raw: string): string {
+  const official = Deno.env.get("APP_PUBLIC_URL") ?? "https://drmemo.com.br";
   try {
     const u = new URL(raw);
-    if (ALLOWED_SITE_HOSTS.some((r) => r.test(u.host))) return u.origin;
+    if (/^localhost(:\d+)?$/.test(u.host)) return u.origin;
   } catch { /* ignore */ }
-  return Deno.env.get("APP_PUBLIC_URL") ?? "";
+  return official;
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -39,18 +43,33 @@ const handler = async (req: Request): Promise<Response> => {
       .single();
     if (invError || !invitation) return jsonResponse({ error: "Convite não encontrado" }, 403);
     if (invitation.status !== "pending") return jsonResponse({ error: "Convite não está pendente" }, 400);
+    if (typeof message === "string" && message.length > MAX_MESSAGE_LENGTH) {
+      return jsonResponse({ error: "Mensagem muito longa" }, 400);
+    }
+
+    // Limite de envios: evita uso do e-mail oficial para spam.
+    const umDiaAtras = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { count: enviadosHoje } = await supabase
+      .from("guardian_invitations")
+      .select("id", { count: "exact", head: true })
+      .eq("patient_id", caller.id)
+      .gte("created_at", umDiaAtras);
+    if ((enviadosHoje ?? 0) > MAX_INVITATIONS_PER_DAY) {
+      return jsonResponse({ error: "Limite de convites por dia atingido. Tente amanhã." }, 429);
+    }
 
     const { data: patientProfile } = await supabase
       .from("profiles").select("full_name").eq("id", caller.id).single();
 
     const invited_email = invitation.invited_email;
     const relationship_type = invitation.relationship_type;
-    const patient_name = patientProfile?.full_name || caller.email || "Um paciente";
+    const patient_name = escapeHtml(patientProfile?.full_name || caller.email || "Um paciente");
     const site_url = safeSiteUrl(rawSiteUrl);
+    const safeMessage = typeof message === "string" ? escapeHtml(message.trim()) : "";
 
     console.log("Sending invitation email to:", invited_email);
 
-    const acceptUrl = `${site_url}/accept-invitation?token=${invitation_token}`;
+    const acceptUrl = `${site_url}/accept-invitation?token=${encodeURIComponent(invitation_token)}`;
 
     const relationshipLabel = relationship_type === 'family' ? 'familiar' :
                               relationship_type === 'caregiver' ? 'cuidador' :
@@ -106,10 +125,10 @@ const handler = async (req: Request): Promise<Response> => {
                 </span>
               </div>
 
-              ${message ? `
+              ${safeMessage ? `
               <div class="message-box">
                 <strong>Mensagem pessoal:</strong><br>
-                "${message}"
+                "${safeMessage}"
               </div>
               ` : ''}
 
@@ -153,7 +172,7 @@ const handler = async (req: Request): Promise<Response> => {
       await client.send({
         from: "Dr. Memo <contato@mouramente.com.br>",
         to: invited_email,
-        subject: `${patient_name} convidou você para ser um Anjo no Dr. Memo`,
+        subject: `${(patientProfile?.full_name || "Um paciente").replace(/[\r\n]/g, " ").slice(0, 80)} convidou você para ser um Anjo no Dr. Memo`,
         content: "auto",
         html: emailHtml,
       });
@@ -177,7 +196,7 @@ const handler = async (req: Request): Promise<Response> => {
   } catch (error: any) {
     console.error("Error sending invitation email:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Não foi possível enviar o convite" }),
       {
         status: 500,
         headers: { "Content-Type": "application/json", ...corsHeaders },

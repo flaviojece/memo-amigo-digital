@@ -1,3 +1,5 @@
+> **Dezembro/2026 — Fase 0 de segurança:** veja [FASE-0-SEGURANCA.md](FASE-0-SEGURANCA.md) antes de publicar.
+
 # Dr. Memo — repositório completo com as alterações
 
 Este é o código do `memo-amigo-digital` com tudo o que fizemos aplicado.

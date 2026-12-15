@@ -1,6 +1,7 @@
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { sendWebPush } from "./webPush.ts";
+import { escapeHtml } from "./auth.ts";
 
 export type EventType =
   | "medication_taken"
@@ -79,12 +80,12 @@ function montarMensagem(
 function emailHtml(assunto: string, corpo: string): string {
   const linhas = corpo
     .split("\n")
-    .map((l) => (l.trim() ? `<p style="margin:6px 0;font-size:17px;">${l}</p>` : ""))
+    .map((l) => (l.trim() ? `<p style="margin:6px 0;font-size:17px;">${escapeHtml(l)}</p>` : ""))
     .join("");
 
   return `
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;">
-      <h2 style="color:#BE3F19;font-size:22px;margin-top:0;">${assunto}</h2>
+      <h2 style="color:#BE3F19;font-size:22px;margin-top:0;">${escapeHtml(assunto)}</h2>
       <div style="background:#F2EDC3;padding:20px;border-radius:12px;border-left:5px solid #DD4B1A;color:#4D3E2A;">
         ${linhas}
       </div>

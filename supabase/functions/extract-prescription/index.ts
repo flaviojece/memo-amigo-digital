@@ -43,6 +43,9 @@ Regras obrigatórias:
 - Se a foto não for uma receita, devolva a lista vazia e explique no aviso.
 - Prefira deixar de fora a marcar algo incerto como certo.`;
 
+const MAX_IMAGE_BASE64_LENGTH = 8_000_000;
+const ALLOWED_MEDIA_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -56,7 +59,19 @@ Deno.serve(async (req) => {
 
     const { imageBase64, mediaType, patientId }: Pedido = await req.json();
 
-    if (!imageBase64) return jsonResponse({ error: "Imagem não enviada" }, 400);
+    if (typeof imageBase64 !== "string" || !imageBase64) {
+      return jsonResponse({ error: "Imagem não enviada" }, 400);
+    }
+    // ~6 MB em base64 (o app já envia a foto reduzida); evita abuso de custo da IA.
+    if (imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
+      return jsonResponse({ error: "Imagem muito grande" }, 413);
+    }
+    if (mediaType && !ALLOWED_MEDIA_TYPES.includes(mediaType)) {
+      return jsonResponse({ error: "Formato de imagem não suportado" }, 415);
+    }
+    if (typeof patientId !== "string") {
+      return jsonResponse({ error: "Paciente não informado" }, 400);
+    }
 
     // Só o próprio paciente ou um anjo ativo dele pode ler a receita
     if (caller.id !== patientId && !(await isGuardianOf(supabase, caller.id, patientId))) {

@@ -81,11 +81,19 @@ serve(async (req) => {
     }
 
     // 3. Verify user matches invited email or is already the guardian
-    if (invitation.invited_email !== user.email && invitation.guardian_id !== user.id) {
+    const sameEmail = (invitation.invited_email ?? '').toLowerCase() === (user.email ?? '').toLowerCase();
+    if (!sameEmail && invitation.guardian_id !== user.id) {
       console.error('[AcceptInvitation] User email mismatch');
       return new Response(
         JSON.stringify({ error: 'Este convite não foi enviado para você' }), 
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (invitation.patient_id === user.id) {
+      return new Response(
+        JSON.stringify({ error: 'Você não pode ser Anjo de si mesmo' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 

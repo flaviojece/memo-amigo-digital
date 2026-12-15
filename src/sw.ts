@@ -135,19 +135,22 @@ self.addEventListener('notificationclick', function(event) {
   const clickAction = data.clickAction || '/';
 
   // Tratar ação "Marcar como tomado"
-  if (event.action === 'mark_taken' && data.medicationId && data.userId) {
-    console.log('📝 Marcando medicação como tomada:', data.medicationId);
-    
+  if (event.action === 'mark_taken' && data.medicationId && data.userId && data.actionToken) {
+    // O token assinado pelo servidor prova que este aviso é deste usuário,
+    // deste remédio e deste horário; a chave pública só passa pelo gateway.
     event.waitUntil(
-      fetch('https://qxuiymmzjptpczodbvmm.supabase.co/functions/v1/mark-medication-taken', {
+      fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mark-medication-taken`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
         },
         body: JSON.stringify({
           medication_id: data.medicationId,
           scheduled_time: data.scheduledTime,
           user_id: data.userId,
+          action_token: data.actionToken,
         }),
       })
       .then(response => {

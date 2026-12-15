@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { isAuthorizedCron, signMedicationAction } from '../_shared/auth.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -9,6 +10,12 @@ const corsHeaders = {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
+  }
+  if (!isAuthorizedCron(req)) {
+    return new Response(JSON.stringify({ error: 'Não autorizado' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   try {
@@ -69,6 +76,16 @@ Deno.serve(async (req) => {
         
         // 2. Preparar payload da notificação
         const isMedication = notification.type === 'medication';
+        const actionToken = isMedication && notification.medication_id
+          ? await signMedicationAction({
+              userId: notification.user_id,
+              medicationId: notification.medication_id,
+              scheduledTime: notification.scheduled_for,
+            })
+          : null;
+        if (isMedication && !actionToken) {
+          console.warn('[process-notifications] ACTION_TOKEN_SECRET ausente: notificação sai sem o botão "Tomei"');
+        }
         const payload = {
           title: notification.title,
           body: notification.body,
@@ -80,11 +97,12 @@ Deno.serve(async (req) => {
             appointmentId: notification.appointment_id,
             scheduledTime: notification.scheduled_for,
             userId: notification.user_id,
-            clickAction: notification.click_action || (isMedication ? '/medications' : '/appointments'),
+            actionToken,
+            clickAction: notification.click_action || (isMedication ? '/patient/meds' : '/patient/appointments'),
           },
           vibrate: [200, 100, 200],
           requireInteraction: isMedication, // Medicamento requer ação
-          actions: isMedication ? [
+          actions: isMedication && actionToken ? [
             { action: 'mark_taken', title: '✅ Tomei' },
             { action: 'snooze', title: '⏰ Adiar 10min' }
           ] : undefined,
