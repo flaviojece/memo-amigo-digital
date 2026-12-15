@@ -308,6 +308,15 @@ test('Cron envia o segredo x-cron-secret e não há job duplicado de notificaç�
   for (const row of rows) assert.match(row.command, /x-cron-secret/);
 });
 
+test('Migração pode ser aplicada de novo sem erro (aplicação manual + Lovable)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../migrations/20261215120000_fase0_seguranca.sql', import.meta.url), 'utf8');
+  const before = (await db.query(`select name, decrypted_secret as v from vault.decrypted_secrets order by name`)).rows;
+  await db.exec(sql);
+  const after = (await db.query(`select name, decrypted_secret as v from vault.decrypted_secrets order by name`)).rows;
+  assert.deepEqual(after, before, 'segredos mudaram ao reaplicar a migração');
+});
+
 // ---------- Regressão ----------
 
 test('Paciente continua registrando dose e o estoque é descontado', async () => {

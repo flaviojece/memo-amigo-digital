@@ -45,6 +45,7 @@ grant usage on schema private to service_role;
 -- ---------------------------------------------------------------------
 drop policy if exists "Invited users can respond to invitations" on public.guardian_invitations;
 
+drop policy if exists "Convidado só recusa o próprio convite" on public.guardian_invitations;
 create policy "Convidado só recusa o próprio convite"
   on public.guardian_invitations for update
   to authenticated
