@@ -589,6 +589,7 @@ export type Database = {
           body: string
           click_action: string | null
           created_at: string | null
+          event_time: string | null
           icon: string | null
           id: string
           medication_id: string | null
@@ -605,6 +606,7 @@ export type Database = {
           body: string
           click_action?: string | null
           created_at?: string | null
+          event_time?: string | null
           icon?: string | null
           id?: string
           medication_id?: string | null
@@ -620,6 +622,7 @@ export type Database = {
           body?: string
           click_action?: string | null
           created_at?: string | null
+          event_time?: string | null
           icon?: string | null
           id?: string
           medication_id?: string | null
@@ -832,6 +835,7 @@ export type Database = {
           specialty: string
         }[]
       }
+      gerar_lembretes: { Args: { _agora?: string }; Returns: number }
       get_action_token_secret: {
         Args: Record<PropertyKey, never>
         Returns: string
