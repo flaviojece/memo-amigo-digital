@@ -42,7 +42,7 @@ export function MedicationSuggestionDialog({ patientId, open, onOpenChange }: Me
         dosage: data.dosage,
         frequency: data.frequency,
         start_date: data.start_date,
-        end_date: data.end_date,
+        end_date: data.end_date || null,
         times: times,
         notes: data.notes,
       },

@@ -29,6 +29,23 @@ export interface CreateSuggestionInput {
   targetAppointmentId?: string;
 }
 
+/** Texto vazio vira null: o banco recusa "" em colunas de data. */
+const vazioParaNulo = <T,>(valor: T): T | null =>
+  typeof valor === 'string' && valor.trim() === '' ? null : valor;
+
+/** Campos do remédio a partir da sugestão do anjo, no formato que o banco aceita. */
+function camposDoRemedio(medData: Record<string, unknown>) {
+  return {
+    name: medData.name as string,
+    dosage: vazioParaNulo(medData.dosage) as string | null,
+    frequency: medData.frequency as string,
+    start_date: (vazioParaNulo(medData.start_date) as string | null) ?? new Date().toISOString().slice(0, 10),
+    end_date: vazioParaNulo(medData.end_date) as string | null,
+    times: Array.isArray(medData.times) ? medData.times : [],
+    notes: vazioParaNulo(medData.notes) as string | null,
+  };
+}
+
 export function useSuggestions(patientId?: string) {
   const { user } = useAuth();
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -143,40 +160,30 @@ export function useSuggestions(patientId?: string) {
       if (fetchError) throw fetchError;
       if (!suggestion) throw new Error('Sugestão não encontrada');
 
-      // 2. Apply the change based on type
+      // 2. Aplica a mudança. Se falhar, a sugestão NÃO é marcada como aprovada
+      //    (antes o erro era ignorado e o remédio sumia sem aviso).
+      const medData = (suggestion.suggestion_data ?? {}) as Record<string, unknown>;
+      let applyError: { message: string } | null = null;
       if (suggestion.type === 'medication_create') {
-        const medData = suggestion.suggestion_data as any;
-        await supabase.from('medications').insert({
-          name: medData.name,
-          dosage: medData.dosage,
-          frequency: medData.frequency,
-          start_date: medData.start_date,
-          end_date: medData.end_date,
-          times: medData.times,
-          notes: medData.notes,
+        ({ error: applyError } = await supabase.from('medications').insert({
+          ...camposDoRemedio(medData),
           user_id: suggestion.patient_id,
-        });
+        }));
       } else if (suggestion.type === 'medication_update') {
-        const medData = suggestion.suggestion_data as any;
-        await supabase
+        ({ error: applyError } = await supabase
           .from('medications')
-          .update({
-            name: medData.name,
-            dosage: medData.dosage,
-            frequency: medData.frequency,
-            start_date: medData.start_date,
-            end_date: medData.end_date,
-            times: medData.times,
-            notes: medData.notes,
-          })
-          .eq('id', suggestion.target_medication_id);
+          .update(camposDoRemedio(medData))
+          .eq('id', suggestion.target_medication_id));
       } else if (suggestion.type === 'medication_delete') {
-        await supabase
+        ({ error: applyError } = await supabase
           .from('medications')
           .update({ active: false })
-          .eq('id', suggestion.target_medication_id);
+          .eq('id', suggestion.target_medication_id));
       }
       // Add appointment types here when needed
+      if (applyError) {
+        throw new Error(`Não foi possível aplicar a sugestão: ${applyError.message}`);
+      }
 
       // 3. Mark suggestion as approved
       const { error: updateError } = await supabase
