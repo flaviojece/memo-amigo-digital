@@ -25,15 +25,25 @@ Deno.serve(async (req) => {
 
     console.log('🔔 Processing scheduled notifications...');
 
-    // Buscar notificações pendentes (até 5 minutos no futuro para compensar delay)
+    // Cria os lembretes que vencem agora (remédio 10 min antes; consulta 1 dia
+    // e 1 hora antes) a partir dos cadastros atuais. Se falhar, os avisos já
+    // na fila ainda saem.
+    const { data: criados, error: erroLembretes } = await supabase.rpc('gerar_lembretes');
+    if (erroLembretes) {
+      console.error('[process-notifications] falha ao gerar lembretes:', erroLembretes.message);
+    } else {
+      console.log(`🗓️ Lembretes criados agora: ${criados ?? 0}`);
+    }
+
+    // Buscar notificações pendentes (até 1 minuto à frente: o cron roda a cada minuto)
     const now = new Date();
-    const fiveMinutesAhead = new Date(now.getTime() + 5 * 60000);
+    const oneMinuteAhead = new Date(now.getTime() + 60000);
 
     const { data: notifications, error: fetchError } = await supabase
       .from('notification_schedules')
       .select('*')
       .eq('sent', false)
-      .lte('scheduled_for', fiveMinutesAhead.toISOString())
+      .lte('scheduled_for', oneMinuteAhead.toISOString())
       .limit(50);
 
     if (fetchError) throw fetchError;
@@ -75,11 +85,14 @@ Deno.serve(async (req) => {
         
         // 2. Preparar payload da notificação
         const isMedication = notification.type === 'medication';
+        // Horário da dose (event_time): é o que o registro de doses perdidas
+        // procura. Avisos antigos, sem event_time, usam o horário do aviso.
+        const doseTime = notification.event_time ?? notification.scheduled_for;
         const actionToken = isMedication && notification.medication_id
           ? await signMedicationAction(supabase, {
               userId: notification.user_id,
               medicationId: notification.medication_id,
-              scheduledTime: notification.scheduled_for,
+              scheduledTime: doseTime,
             })
           : null;
         if (isMedication && !actionToken) {
@@ -94,7 +107,7 @@ Deno.serve(async (req) => {
             type: notification.type,
             medicationId: notification.medication_id,
             appointmentId: notification.appointment_id,
-            scheduledTime: notification.scheduled_for,
+            scheduledTime: doseTime,
             userId: notification.user_id,
             actionToken,
             clickAction: notification.click_action || (isMedication ? '/patient/meds' : '/patient/appointments'),

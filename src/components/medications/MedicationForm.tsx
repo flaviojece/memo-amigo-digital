@@ -11,7 +11,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, X } from "lucide-react";
-import { scheduleMedicationNotifications, deleteNotifications } from "@/lib/notificationScheduler";
 import { frequencyOptions } from "@/lib/frequencyTranslations";
 import { PhotoUpload } from "@/components/ui/PhotoUpload";
 import { Switch } from "@/components/ui/switch";
@@ -99,14 +98,8 @@ export function MedicationForm({ medicationId, onSuccess, onCancel }: Medication
         stock_alert_at: data.stock_alert_at ?? 7,
         user_id: user.id,
       };
-
-      let savedMedicationId: string;
-
       if (medicationId) {
-        // Edição: deletar notificações antigas
-        await deleteNotifications('medication', medicationId);
-        
-        const { data: updatedData, error } = await supabase
+        const { error } = await supabase
           .from("medications")
           .update(medicationData)
           .eq("id", medicationId)
@@ -114,28 +107,19 @@ export function MedicationForm({ medicationId, onSuccess, onCancel }: Medication
           .single();
 
         if (error) throw error;
-        savedMedicationId = updatedData.id;
       } else {
         // Criação
-        const { data: newData, error } = await supabase
+        const { error } = await supabase
           .from("medications")
           .insert([medicationData])
           .select()
           .single();
 
         if (error) throw error;
-        savedMedicationId = newData.id;
       }
 
-      // Agendar notificações
-      await scheduleMedicationNotifications(
-        user.id,
-        savedMedicationId,
-        data.name,
-        times,
-        new Date(data.start_date),
-        data.end_date ? new Date(data.end_date) : undefined
-      );
+      // Os lembretes (10 min antes de cada horário) são criados pelo servidor
+      // (gerar_lembretes), a partir do remédio salvo.
 
       setIsLoading(false);
 

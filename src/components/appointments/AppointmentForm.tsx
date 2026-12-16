@@ -10,10 +10,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { 
-  scheduleAppointmentNotification, 
-  deleteNotifications
-} from "@/lib/notificationScheduler";
 import { notifyGuardiansOfAppointmentCreated } from "@/lib/guardianNotifications";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -88,14 +84,8 @@ export function AppointmentForm({ appointmentId, onSuccess, onCancel }: Appointm
         status: data.status,
         user_id: user.id,
       };
-
-      let savedAppointmentId: string;
-
       if (appointmentId) {
-        // Edição: deletar notificações antigas
-        await deleteNotifications('appointment', appointmentId);
-        
-        const { data: updatedData, error } = await supabase
+        const { error } = await supabase
           .from("appointments")
           .update(appointmentData)
           .eq("id", appointmentId)
@@ -103,27 +93,19 @@ export function AppointmentForm({ appointmentId, onSuccess, onCancel }: Appointm
           .single();
 
         if (error) throw error;
-        savedAppointmentId = updatedData.id;
       } else {
         // Criação
-        const { data: newData, error } = await supabase
+        const { error } = await supabase
           .from("appointments")
           .insert([appointmentData])
           .select()
           .single();
 
         if (error) throw error;
-        savedAppointmentId = newData.id;
       }
 
-      // Agendar notificação (1 dia antes)
-      await scheduleAppointmentNotification(
-        user.id,
-        savedAppointmentId,
-        data.doctor_name,
-        data.specialty,
-        new Date(data.date)
-      );
+      // Os lembretes (1 dia e 1 hora antes) são criados pelo servidor
+      // (gerar_lembretes), a partir da consulta salva.
 
       // Buscar nome do paciente para notificações
       const { data: profile } = await supabase
