@@ -4,15 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Pill, Plus, X } from "lucide-react";
+import { Pill } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { medicationSchema } from "@/lib/validations/medications";
 import { useSuggestions } from "@/hooks/useSuggestions";
 import { z } from "zod";
 import { toast } from "sonner";
-import { frequencyOptions } from "@/lib/frequencyTranslations";
+import { MedicationScheduleFields } from "@/components/medications/MedicationScheduleFields";
 
 interface Medication {
   id: string;
@@ -87,19 +86,8 @@ export function MedicationEditSuggestionDialog({
     setValue('times', times, { shouldValidate: true });
   }, [times, setValue]);
 
-  const addTime = () => {
-    setTimes([...times, "08:00"]);
-  };
 
-  const removeTime = (index: number) => {
-    setTimes(times.filter((_, i) => i !== index));
-  };
 
-  const updateTime = (index: number, value: string) => {
-    const newTimes = [...times];
-    newTimes[index] = value;
-    setTimes(newTimes);
-  };
 
   const onSubmit = async (data: z.infer<typeof medicationSchema>) => {
     if (!medication) return;
@@ -183,93 +171,21 @@ export function MedicationEditSuggestionDialog({
               )}
             </div>
 
-            <div>
-              <Label htmlFor="frequency" className="text-senior-base">
-                Frequência *
-              </Label>
-              <Select
-                value={watch("frequency")}
-                onValueChange={(value) => setValue("frequency", value)}
-              >
-                <SelectTrigger className="text-senior-base h-12">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {frequencyOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value} className="text-senior-base">
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errors.frequency && (
-                <p className="text-destructive text-senior-sm mt-1">{errors.frequency.message}</p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="start_date" className="text-senior-base">
-                  Data de Início *
-                </Label>
-                <Input
-                  id="start_date"
-                  type="date"
-                  {...register("start_date")}
-                  className="text-senior-base h-12"
-                />
-                {errors.start_date && (
-                  <p className="text-destructive text-senior-sm mt-1">{errors.start_date.message}</p>
-                )}
-              </div>
-
-              <div>
-                <Label htmlFor="end_date" className="text-senior-base">
-                  Data de Término (opcional)
-                </Label>
-                <Input
-                  id="end_date"
-                  type="date"
-                  {...register("end_date")}
-                  className="text-senior-base h-12"
-                />
-              </div>
-            </div>
-
-            <div>
-              <Label className="text-senior-base mb-2 block">
-                Horários de Tomada *
-              </Label>
-              <div className="space-y-2">
-                {times.map((time, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <Input
-                      type="time"
-                      value={time}
-                      onChange={(e) => updateTime(index, e.target.value)}
-                      className="text-senior-base h-12"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => removeTime(index)}
-                    >
-                      <X className="w-4 h-4" />
-                    </Button>
-                  </div>
-                ))}
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={addTime}
-                  className="w-full gap-2 h-12 text-senior-base"
-                >
-                  <Plus className="w-4 h-4" />
-                  Adicionar Horário
-                </Button>
-              </div>
-            </div>
+            <MedicationScheduleFields
+              frequency={watch("frequency") ?? ""}
+              onFrequencyChange={(v) => setValue("frequency", v, { shouldValidate: true })}
+              times={times}
+              onTimesChange={setTimes}
+              startDate={register("start_date")}
+              endDate={watch("end_date") ?? ""}
+              onEndDateChange={(v) => setValue("end_date", v)}
+              errors={{
+                frequency: errors.frequency?.message,
+                start_date: errors.start_date?.message,
+                end_date: errors.end_date?.message,
+                times: errors.times?.message,
+              }} senior
+            />
 
             <div>
               <Label htmlFor="notes" className="text-senior-base">

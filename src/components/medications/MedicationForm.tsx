@@ -9,9 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, X } from "lucide-react";
-import { frequencyOptions } from "@/lib/frequencyTranslations";
+import { MedicationScheduleFields } from "@/components/medications/MedicationScheduleFields";
 import { PhotoUpload } from "@/components/ui/PhotoUpload";
 import { Switch } from "@/components/ui/switch";
 
@@ -29,9 +27,12 @@ export function MedicationForm({ medicationId, onSuccess, onCancel }: Medication
   const [photoPath, setPhotoPath] = useState<string | null>(null);
   const [controlaEstoque, setControlaEstoque] = useState(false);
 
-  const { register, handleSubmit, formState: { errors }, reset, setValue } = useForm<MedicationFormData>({
+  const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm<MedicationFormData>({
     resolver: zodResolver(medicationSchema),
     defaultValues: {
+      frequency: "daily",
+      start_date: new Date().toISOString().slice(0, 10),
+      end_date: "",
       times: ["08:00"],
       active: true
     }
@@ -138,22 +139,8 @@ export function MedicationForm({ medicationId, onSuccess, onCancel }: Medication
     }
   };
 
-  const addTime = () => {
-    setTimes([...times, "12:00"]);
-  };
 
-  const removeTime = (index: number) => {
-    const newTimes = times.filter((_, i) => i !== index);
-    setTimes(newTimes);
-    setValue("times", newTimes);
-  };
 
-  const updateTime = (index: number, value: string) => {
-    const newTimes = [...times];
-    newTimes[index] = value;
-    setTimes(newTimes);
-    setValue("times", newTimes);
-  };
 
   useEffect(() => {
     setValue("times", times);
@@ -196,90 +183,21 @@ export function MedicationForm({ medicationId, onSuccess, onCancel }: Medication
         )}
       </div>
 
-      <div>
-        <Label htmlFor="frequency" className="text-senior-base">Frequência *</Label>
-        <Select
-          onValueChange={(value) => setValue("frequency", value)}
-          defaultValue={medicationId ? undefined : "daily"}
-        >
-          <SelectTrigger className="mt-3">
-            <SelectValue placeholder="Selecione a frequência" />
-          </SelectTrigger>
-          <SelectContent>
-            {frequencyOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {errors.frequency && (
-          <p className="text-destructive text-senior-sm mt-2">{errors.frequency.message}</p>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="start_date" className="text-senior-base">Data de Início *</Label>
-          <Input
-            id="start_date"
-            type="date"
-            {...register("start_date")}
-            className="mt-3"
-          />
-          {errors.start_date && (
-            <p className="text-destructive text-senior-sm mt-2">{errors.start_date.message}</p>
-          )}
-        </div>
-
-        <div>
-          <Label htmlFor="end_date" className="text-senior-base">Data de Término</Label>
-          <Input
-            id="end_date"
-            type="date"
-            {...register("end_date")}
-            className="mt-3"
-          />
-          {errors.end_date && (
-            <p className="text-destructive text-senior-sm mt-2">{errors.end_date.message}</p>
-          )}
-        </div>
-      </div>
-
-      <div>
-          <div className="flex flex-col gap-2 mb-2 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
-          <Label className="text-senior-base">Horários *</Label>
-          <Button type="button" onClick={addTime} variant="outline" size="default" className="w-full min-[430px]:w-auto">
-            <Plus className="w-4 h-4 mr-1" />
-            Adicionar Horário
-          </Button>
-        </div>
-        <div className="space-y-2">
-          {times.map((time, index) => (
-            <div key={index} className="flex gap-2">
-              <Input
-                type="time"
-                value={time}
-                onChange={(e) => updateTime(index, e.target.value)}
-                className="text-senior-base"
-              />
-              {times.length > 1 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => removeTime(index)}
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
-        {errors.times && (
-          <p className="text-destructive text-senior-sm mt-2">{errors.times.message}</p>
-        )}
-      </div>
+      <MedicationScheduleFields
+        frequency={watch("frequency") ?? ""}
+        onFrequencyChange={(v) => setValue("frequency", v, { shouldValidate: true })}
+        times={times}
+        onTimesChange={setTimes}
+        startDate={register("start_date")}
+        endDate={watch("end_date") ?? ""}
+        onEndDateChange={(v) => setValue("end_date", v)}
+        errors={{
+          frequency: errors.frequency?.message,
+          start_date: errors.start_date?.message,
+          end_date: errors.end_date?.message,
+          times: errors.times?.message,
+        }} senior
+      />
 
       {/* Estoque: avisa antes de acabar a cartela, que é quando o
           tratamento costuma ser interrompido sem ninguém perceber */}
