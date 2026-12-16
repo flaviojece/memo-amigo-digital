@@ -425,9 +425,12 @@ export function LiveLocationMap({ patientId, onClose, variant = 'fullscreen', is
   return (
     <div className={variant === 'inline' ? "relative h-[min(500px,70dvh)] min-h-[380px] w-full" : "relative h-dvh w-full"}>
       {/* Container do Mapa - Etapa 1: altura mínima garantida */}
-      <div 
-        ref={mapContainer} 
-        className="absolute inset-0" 
+      {/* Posição inline: o CSS do Mapbox (.mapboxgl-map { position: relative })
+          anulava a classe "absolute" e a caixa ficava com altura zero. */}
+      <div
+        ref={mapContainer}
+        className="absolute inset-0 h-full w-full"
+        style={{ position: "absolute", inset: 0 }}
       />
 
       {/* Loading State */}
