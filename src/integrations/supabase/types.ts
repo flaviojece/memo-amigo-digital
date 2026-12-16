@@ -916,6 +916,10 @@ export type Database = {
         Args: { _patient_id: string }
         Returns: undefined
       }
+      remedio_no_dia: {
+        Args: { _dia: string; _frequency: string; _inicio: string }
+        Returns: boolean
+      }
       verify_cron_secret: { Args: { _secret: string }; Returns: boolean }
     }
     Enums: {

@@ -15,6 +15,13 @@
       "when": 1797440551449,
       "tag": "0001_lembretes_no_servidor",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797443037528,
+      "tag": "0002_frequencia_nos_lembretes",
+      "breakpoints": true
     }
   ]
 }
