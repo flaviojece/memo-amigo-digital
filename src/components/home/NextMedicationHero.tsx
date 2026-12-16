@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifyGuardians } from "@/lib/guardianNotifications";
 import { registrarRastro } from "@/hooks/useLocationBreadcrumb";
 import { cn } from "@/lib/utils";
+import { remedioNoDia } from "@/lib/medicationTimes";
 
 interface ProximoRemedio {
   id: string;
@@ -46,7 +47,7 @@ export function NextMedicationHero() {
       const hojeIso = new Date().toISOString();
       const { data, error } = await supabase
         .from("medications")
-        .select("id, name, dosage, times, photo_url")
+        .select("id, name, dosage, times, photo_url, frequency, start_date")
         .eq("user_id", user!.id)
         .eq("active", true)
         .lte("start_date", hojeIso)
@@ -67,7 +68,13 @@ export function NextMedicationHero() {
           .sort();
         if (!horarios.length) continue;
 
-        const aindaHoje = horarios.find((h) => h >= horaAtual);
+        // Semanal, mensal e "quando necessário" não têm dose todo dia.
+        const amanhaData = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
+        const temHoje = remedioNoDia(med.frequency, med.start_date, agora);
+        const temAmanha = remedioNoDia(med.frequency, med.start_date, amanhaData);
+        const aindaHoje = temHoje ? horarios.find((h) => h >= horaAtual) : undefined;
+        if (!aindaHoje && !temAmanha) continue;
+
         const candidato: ProximoRemedio = {
           id: med.id,
           name: med.name,

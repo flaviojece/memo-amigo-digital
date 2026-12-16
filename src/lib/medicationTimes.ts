@@ -41,3 +41,21 @@ export function horariosPorFrequencia(frequencia: string, primeiro: string): str
   const intervalo = MINUTOS_NO_DIA / doses;
   return Array.from({ length: doses }, (_, i) => paraHorario(inicio + Math.round(i * intervalo)));
 }
+
+/**
+ * Se o remédio tem dose neste dia — mesma regra do servidor (remedio_no_dia):
+ * "quando necessário" nunca; semanal no dia da semana do início; mensal no
+ * dia do mês do início (31 vira o último dia em meses curtos); o resto, todo dia.
+ */
+export function remedioNoDia(frequencia: string, inicio: string, dia: Date): boolean {
+  if (frequencia === "as_needed") return false;
+  const [a, m, d] = inicio.slice(0, 10).split("-").map(Number);
+  if (!a || !m || !d) return true;
+  const comeco = new Date(a, m - 1, d);
+  if (frequencia === "weekly") return comeco.getDay() === dia.getDay();
+  if (frequencia === "monthly") {
+    const ultimoDoMes = new Date(dia.getFullYear(), dia.getMonth() + 1, 0).getDate();
+    return dia.getDate() === Math.min(d, ultimoDoMes);
+  }
+  return true;
+}

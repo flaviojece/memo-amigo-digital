@@ -141,3 +141,69 @@ test('a migração não dispara a regra de cron do Lovable nem revoga de authent
   assert.doesNotMatch(sql, /vault\./i);
   assert.doesNotMatch(sql, /revoke[^;]*authenticated/i);
 });
+
+// ---------- Frequência (migração 20261216150000) ----------
+const noDia = (freq, inicio, dia) =>
+  db.query('select public.remedio_no_dia($1, $2::date, $3::date) as ok', [freq, inicio, dia]).then((r) => r.rows[0].ok);
+
+test('regra do dia: diário e 2x/3x/4x ao dia valem todo dia', async () => {
+  for (const f of ['daily', '2x_day', '3x_day', '4x_day']) {
+    assert.equal(await noDia(f, '2026-12-01', '2026-12-16'), true, f);
+  }
+});
+
+test('regra do dia: quando necessário nunca lembra', async () => {
+  assert.equal(await noDia('as_needed', '2026-12-16', '2026-12-16'), false);
+});
+
+test('regra do dia: semanal só no mesmo dia da semana do início', async () => {
+  // 2026-12-02 é quarta-feira
+  assert.equal(await noDia('weekly', '2026-12-02', '2026-12-16'), true, 'quarta seguinte');
+  assert.equal(await noDia('weekly', '2026-12-02', '2026-12-17'), false, 'quinta');
+});
+
+test('regra do dia: mensal no mesmo dia do mês; dia 31 vira o último dia do mês curto', async () => {
+  assert.equal(await noDia('monthly', '2026-11-16', '2026-12-16'), true);
+  assert.equal(await noDia('monthly', '2026-11-16', '2026-12-17'), false);
+  assert.equal(await noDia('monthly', '2027-01-31', '2027-02-28'), true, 'fevereiro');
+  assert.equal(await noDia('monthly', '2027-01-31', '2027-02-27'), false);
+});
+
+test('lembrete semanal só sai no dia certo; quando necessário não sai', async () => {
+  // start_date 2026-12-01 (terça). 16/12/2026 é quarta, 15/12 é terça.
+  await db.query(`update public.medications set frequency = 'weekly' where id = $1`, [medId]);
+  assert.equal(await gerar('2026-12-16T10:50:00Z'), 0, 'quarta: não é dia');
+  assert.equal(await gerar('2026-12-15T10:50:00Z'), 1, 'terça: é dia');
+  await db.query('delete from public.notification_schedules');
+  await db.query(`update public.medications set frequency = 'as_needed' where id = $1`, [medId]);
+  assert.equal(await gerar('2026-12-15T10:50:00Z'), 0, 'quando necessário');
+});
+
+test('dose perdida: quando necessário nunca vira dose perdida para o anjo', async () => {
+  const anjo = await createUser(db, `anjo-${Date.now()}@exemplo.com`, 'Anjo');
+  await db.query(
+    `insert into public.guardian_relationships (patient_id, guardian_id, status) values ($1, $2, 'active')`,
+    [patient.id, anjo.id],
+  );
+  await db.query(
+    `insert into public.guardian_notification_preferences (guardian_id, patient_id, enabled, notify_medication_missed, escalate_after_minutes)
+     values ($1, $2, true, true, 1) on conflict do nothing`,
+    [anjo.id, patient.id],
+  );
+  // Todos os horários do dia, para haver sempre uma dose já vencida "agora".
+  const todos = JSON.stringify(Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`));
+  await db.query(`update public.medications set frequency = 'as_needed', times = $2 where id = $1`, [medId, todos]);
+  const { rows } = await db.query('select * from public.registrar_doses_perdidas()');
+  assert.equal(rows.length, 0);
+  await db.query(`update public.medications set frequency = 'daily' where id = $1`, [medId]);
+  const diario = await db.query('select * from public.registrar_doses_perdidas()');
+  assert.ok(diario.rows.length > 0, 'o diário continua gerando dose perdida');
+});
+
+test('migração de frequência segue as regras do Lovable', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../migrations/20261216150000_frequencia_nos_lembretes.sql', import.meta.url), 'utf8');
+  assert.doesNotMatch(sql, /cron\.schedule/i);
+  assert.doesNotMatch(sql, /vault\./i);
+  assert.doesNotMatch(sql, /revoke[^;]*authenticated/i);
+});
