@@ -9,8 +9,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Crosshair, ZoomIn, ZoomOut, Navigation as NavigationIcon, MapPin } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { logger } from "@/lib/logger";
 
@@ -121,7 +119,8 @@ export function LiveLocationMap({ patientId, onClose, variant = 'fullscreen', is
         preserveDrawingBuffer: true, // Ajuda a prevenir perda de contexto WebGL
       });
 
-      map.current.addControl(new mapboxgl.NavigationControl(), "top-right");
+      // Sem NavigationControl do Mapbox: os botões grandes de zoom/centralizar
+      // do próprio app já cumprem esse papel (menos poluição no celular).
 
       // Handler para contexto WebGL perdido
       map.current.on('webglcontextlost', (event: any) => {
@@ -422,66 +421,14 @@ export function LiveLocationMap({ patientId, onClose, variant = 'fullscreen', is
     );
   }
 
-  return (
-    <div className={variant === 'inline' ? "relative h-[min(500px,70dvh)] min-h-[380px] w-full" : "relative h-dvh w-full"}>
-      {/* Container do Mapa - Etapa 1: altura mínima garantida */}
-      {/* Posição inline: o CSS do Mapbox (.mapboxgl-map { position: relative })
-          anulava a classe "absolute" e a caixa ficava com altura zero. */}
-      <div
-        ref={mapContainer}
-        className="absolute inset-0 h-full w-full"
-        style={{ position: "absolute", inset: 0 }}
-      />
-
-      {/* Loading State */}
-      {!mapReady && !mapError && (
-        <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-          <Card className="max-w-sm">
-            <CardContent className="p-6 text-center">
-              <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-3"></div>
-              <p className="text-muted-foreground">Carregando mapa do paciente...</p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Error State */}
-      {mapError && (
-        <div className="absolute top-20 left-4 right-4 z-10">
-          <Card className="border-destructive bg-destructive/10">
-            <CardContent className="p-4">
-              <p className="font-bold text-destructive mb-2">❌ Erro ao carregar o mapa</p>
-              <p className="text-sm text-muted-foreground mb-2">
-                Possíveis causas: token inválido, domínio não autorizado, ou problema de conexão.
-              </p>
-              <p className="text-xs font-mono bg-background/50 p-2 rounded border">
-                {mapError}
-              </p>
-              <p className="text-xs text-muted-foreground mt-3">
-                💡 Verifique o console do navegador e configure o token em mapbox.com → Dashboard → Tokens
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Botão Voltar - apenas em fullscreen */}
-      {variant === 'fullscreen' && (
-        <Button
-          onClick={onClose}
-          variant="outline"
-          size="lg"
-           className="absolute left-4 top-[max(1rem,env(safe-area-inset-top))] shadow-lg bg-card"
-        >
-          <ArrowLeft className="w-5 h-5 mr-2" />
-          Voltar
-        </Button>
-      )}
-
+  // No painel (inline) o quadro fica ACIMA do mapa, para não cobrir o
+  // marcador — no celular ele ocuparia quase o mapa inteiro.
+  const infoCards = (
+    <>
       {/* Card de informações do paciente */}
       {!location && mapReady && (
         <Card className={variant === 'inline' 
-          ? "absolute top-4 left-4 right-20 shadow-lg" 
+          ? "mx-4 shadow-sm" 
           : "absolute top-[max(1rem,env(safe-area-inset-top))] left-4 right-4 shadow-2xl max-w-sm mx-auto"
         }>
           <CardContent className="p-6 text-center">
@@ -496,7 +443,7 @@ export function LiveLocationMap({ patientId, onClose, variant = 'fullscreen', is
 
       {location && (
         <Card className={variant === 'inline' 
-          ? "absolute top-4 left-4 right-20 shadow-lg" 
+          ? "mx-4 shadow-sm" 
           : "absolute top-[max(1rem,env(safe-area-inset-top))] left-4 right-4 shadow-2xl max-w-sm mx-auto"
         }>
           <CardContent className="p-4">
@@ -552,6 +499,67 @@ export function LiveLocationMap({ patientId, onClose, variant = 'fullscreen', is
         </Card>
       )}
 
+    </>
+  );
+
+  const mapBox = (
+    <div className={variant === 'inline' ? "relative h-[min(420px,60dvh)] min-h-[300px] w-full overflow-hidden" : "relative h-dvh w-full"}>
+      {/* Container do Mapa - Etapa 1: altura mínima garantida */}
+      {/* Posição inline: o CSS do Mapbox (.mapboxgl-map { position: relative })
+          anulava a classe "absolute" e a caixa ficava com altura zero. */}
+      <div
+        ref={mapContainer}
+        className="absolute inset-0 h-full w-full"
+        style={{ position: "absolute", inset: 0 }}
+      />
+
+      {/* Loading State */}
+      {!mapReady && !mapError && (
+        <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+          <Card className="max-w-sm">
+            <CardContent className="p-6 text-center">
+              <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-3"></div>
+              <p className="text-muted-foreground">Carregando mapa do paciente...</p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Error State */}
+      {mapError && (
+        <div className="absolute top-20 left-4 right-4 z-10">
+          <Card className="border-destructive bg-destructive/10">
+            <CardContent className="p-4">
+              <p className="font-bold text-destructive mb-2">❌ Erro ao carregar o mapa</p>
+              <p className="text-sm text-muted-foreground mb-2">
+                Possíveis causas: token inválido, domínio não autorizado, ou problema de conexão.
+              </p>
+              <p className="text-xs font-mono bg-background/50 p-2 rounded border">
+                {mapError}
+              </p>
+              <p className="text-xs text-muted-foreground mt-3">
+                💡 Verifique o console do navegador e configure o token em mapbox.com → Dashboard → Tokens
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Botão Voltar - apenas em fullscreen */}
+      {variant === 'fullscreen' && (
+        <Button
+          onClick={onClose}
+          variant="outline"
+          size="lg"
+           className="absolute left-4 top-[max(1rem,env(safe-area-inset-top))] shadow-lg bg-card"
+        >
+          <ArrowLeft className="w-5 h-5 mr-2" />
+          Voltar
+        </Button>
+      )}
+
+      {variant === 'fullscreen' && infoCards}
+
       {/* Controles de zoom e centralização */}
       <div className={variant === 'inline' 
         ? "absolute bottom-4 right-4 flex flex-col gap-2" 
@@ -593,6 +601,15 @@ export function LiveLocationMap({ patientId, onClose, variant = 'fullscreen', is
           📍 {history.length} pontos nas últimas 2h
         </Badge>
       )}
+    </div>
+  );
+
+  if (variant === 'fullscreen') return mapBox;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {infoCards}
+      {mapBox}
     </div>
   );
 }
