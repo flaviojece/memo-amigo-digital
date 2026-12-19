@@ -22,6 +22,11 @@ Deixar `package.json`, `bun.lockb` e `package-lock.json` em sincronia, para que 
 5. Conferir com `git diff --stat` que só mudaram `package.json`, `bun.lockb` e `package-lock.json`.
 6. Commitar com uma mensagem descritiva e relatar: as duas linhas alteradas, o resultado de `npm ci`, do build e a lista de arquivos do commit.
 
+7. Depois do commit, sem alterar arquivos: procurar os commits recentes marcados com "Build unsuccessful" e o registro de erro de pelo menos um deles.
+   - Fontes que vou ler: o registro de build do projeto, o registro do servidor de desenvolvimento, o histórico de commits e o histórico desta conversa.
+   - Para cada commit encontrado: identificador, mensagem e a etapa que falhou (instalação, build do site, Edge Functions ou checagem de tipos), com o log completo de pelo menos um.
+   - Se essa marcação não estiver disponível para mim (hoje não há registro de erro de build neste ambiente), digo isso claramente, mostro o que encontrei e reproduzo as quatro etapas no commit atual para apontar qual delas falha.
+
 ## Fora do escopo
 - Nenhum componente, migração, função, teste ou configuração.
 - Nenhuma publicação do app nem implantação de função.
